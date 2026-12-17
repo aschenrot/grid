@@ -9,7 +9,9 @@ use std::hint::black_box;
 use tile_topology::{DualGridResolver, LogicCellCoord};
 
 fn workloads(c: &mut Criterion) {
-    for side in [32usize, 128, 512] {
+    let fast = std::env::var_os("GRID_BENCH_FAST").is_some();
+    let sides: &[usize] = if fast { &[128] } else { &[32, 128, 512] };
+    for &side in sides {
         let size = GridSize2::new(side, side);
         let coords: Vec<_> = (0..side as i32)
             .flat_map(|y| (0..side as i32).map(move |x| GridCoord2::new(x, y)))
@@ -30,6 +32,7 @@ fn workloads(c: &mut Criterion) {
                     .collect(),
             ),
         ] {
+            if fast && pattern != "sequential" { continue; }
             let label = format!("{side}/{pattern}");
             group.bench_function(BenchmarkId::new("index", &label), |b| {
                 b.iter(|| {
@@ -53,6 +56,7 @@ fn workloads(c: &mut Criterion) {
                 })
             });
             for chunk in [8, 16, 32, 64] {
+                if fast && chunk != 16 { continue; }
                 let mut grid = ChunkedGrid2D::new(GridSize2::new(chunk, chunk));
                 for (p, v) in dense.iter_cells() {
                     assert!(grid.set(p, *v, false).is_some());
@@ -73,6 +77,7 @@ fn workloads(c: &mut Criterion) {
             b.iter(|| resolver.form_visual_tiles(black_box(&dense)))
         });
         for count in [1, 16, 256, 1024] {
+            if fast && count != 16 { continue; }
             let dirty: Vec<_> = coords
                 .iter()
                 .take(count)
