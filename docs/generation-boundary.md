@@ -4,12 +4,35 @@
 
 ## Active generation APIs
 
-- `NoiseFillSettings`, `SeededGridGenerator`
-- `fill_with_noise`: current FastNoiseLite sampling/remap and strict threshold to `DenseGrid2D<CellType>`
-- `cellular_automata_step`: existing fixed eight-neighbor, out-of-bounds-as-occupied update
-- `test_pattern`: deterministic demonstration data
+- ScalarField2D, NoiseField2D and ConstantField provide world-coordinate sampling.
+- ScalarFieldExt composes pointwise maps, binary combinations and checked integer coordinate remapping without intermediate grids.
+- try_generate_region produces locally indexed dense output; classifiers receive world coordinates.
+- try_write_region streams to a fallible writer in row-major world order. Invalid extents are rejected before writes; writer failures retain earlier writes.
+- fill_from_field reuses a dense buffer with local coordinates.
+- AutomataRule configures Moore or Von Neumann neighborhoods, missing-neighbor occupancy and birth/survival bitsets.
+- cellular_automata_step_into reuses equally sized distinct buffers for synchronous steps; try_cellular_automata_step allocates fallibly.
+- NoiseFillSettings, SeededGridGenerator, fill_with_noise, cellular_automata_step and test_pattern remain compatibility entry points.
 
-These are the compatibility baseline. The separate [Grid #2 specification](https://github.com/aschenrot/grid/issues/2) owns the prospective finite sampled scalar `Noise2D`, explicit threshold and configurable protected-write CA contracts. They are **not** implemented or approved by the Godot cleanup.
+## Configuration and determinism
+
+Noise scale must be finite and positive; thresholds must be finite. Finite
+thresholds outside [0, 1] intentionally remain valid. Checked constructors and
+try_fill_with_noise return NoiseConfigError before mutation on invalid settings.
+Legacy infallible entry points panic for invalid configuration.
+
+Noise retains the previous warped OpenSimplex2 FBm algorithm and f32 sampling.
+Large world coordinates can lose precision; finite settings alone do not
+guarantee finite intermediate arithmetic for extreme frequencies. Custom
+fields and transformations may return non-finite values. Deterministic output
+requires deterministic callbacks and stable inputs; cross-version and
+cross-platform bitwise reproducibility is not guaranteed.
+
+AutomataRule::CAVE retains the eight-neighbor, occupied-boundary, >=5 rule.
+AutomataRule::LIFE uses empty boundaries and B3/S23. Missing samples are empty
+for the center cell; the boundary policy controls missing neighbors.
+Current public automata steps operate on finite dense grids.
+
+The implementation does not claim full compliance with [Grid #2](https://github.com/aschenrot/grid/issues/2): protected-write CA, continuous domain transforms and a dedicated finite sampled scalar type are not supplied.
 
 ## Owner-authorized Godot/World Lab cutover
 
