@@ -766,6 +766,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn exhaustive_chunk_decomposition_and_storage_equivalence() {
+        for w in 1..=5 {
+            for h in 1..=5 {
+                let mut chunks = ChunkedGrid2D::new(GridSize2::new(w, h));
+                let mut sparse = SparseGrid2D::new();
+                for y in -12..=12 {
+                    for x in -12..=12 {
+                        let coord = GridCoord2::new(x, y);
+                        let chunk = chunks.chunk_coord_for(coord);
+                        let local = chunks.local_coord_for(coord);
+                        assert!(GridSize2::new(w, h).contains(local));
+                        assert_eq!(i64::from(chunk.x) * w as i64 + i64::from(local.x), i64::from(x));
+                        assert_eq!(i64::from(chunk.y) * h as i64 + i64::from(local.y), i64::from(y));
+                        let value = x + 31 * y;
+                        sparse.set(coord, value);
+                        assert!(chunks.set(coord, value, 0).is_some());
+                    }
+                }
+                for (coord, value) in sparse.iter_cells() {
+                    assert_eq!(chunks.get(coord), Some(value));
+                }
+            }
+        }
+    }
+
+
+    #[test]
     fn dense_grid_rejects_negative_and_out_of_range_coords() {
         let grid = DenseGrid2D::new(2, 2, 0);
 
