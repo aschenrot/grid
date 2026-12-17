@@ -255,3 +255,26 @@ mod transaction_tests {
         assert_eq!(grid, try_generate_noise_region(grid_math::GridRect::from_size(grid.size()), settings).unwrap());
     }
 }
+
+impl std::fmt::Display for NoiseSampleError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "noise lattice domain or scalar result is invalid")
+    }
+}
+impl std::error::Error for NoiseSampleError {}
+impl std::fmt::Display for NoiseConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidScale => write!(f, "noise scale must be finite and positive"),
+            Self::NonFiniteThreshold => write!(f, "noise threshold must be finite"),
+            Self::InvalidRegion => write!(f, "invalid noise region"),
+            Self::Allocation => write!(f, "noise buffer allocation failed"),
+            Self::Sample { coord, source } => write!(f, "noise sample at {coord:?}: {source}"),
+        }
+    }
+}
+impl std::error::Error for NoiseConfigError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self { Self::Sample { source, .. } => Some(source), _ => None }
+    }
+}
