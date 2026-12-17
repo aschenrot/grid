@@ -1,0 +1,70 @@
+use std::{env, path::Path, process::{Command, ExitCode}};
+
+fn run(program: &str, args: &[&str]) -> Result<Vec<u8>, String> {
+    let output = Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|error| format!("{program}: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "{program} {} failed ({})\n{}{}",
+            args.join(" "),
+            output.status,
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    Ok(output.stdout)
+}
+
+fn dirty() -> Result<bool, String> {
+    Ok(!run("git", &["status", "--porcelain", "--untracked-files=no"])?.is_empty())
+}
+
+fn check() -> Result<(), String> {
+    run("cargo", &["fmt", "--all"])?;
+    run("cargo", &["fmt", "--all", "--", "--check"])?;
+    run("cargo", &["clippy", "--workspace", "--all-targets", "--all-features", "--locked", "--", "-D", "warnings"])?;
+    run("cargo", &["test", "--workspace", "--all-features", "--locked"])?;
+    run("cargo", &["test", "--workspace", "--all-features", "--release", "--locked"])?;
+    run("git", &["diff", "--check"])?;
+    Ok(())
+}
+
+fn execute() -> Result<(), String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().ok_or("missing workspace root")?;
+    env::set_current_dir(root).map_err(|error| error.to_string())?;
+    let args: Vec<_> = env::args().skip(1).collect();
+    match args.as_slice() {
+        [task] if task == "check" => {
+            check()?;
+            println!("All checks passed.");
+        }
+        [task] if task == "sync" => {
+            if dirty()? {
+                return Err("Tracked working tree is not clean. Commit or stash changes first.".into());
+            }
+            run("git", &["symbolic-ref", "--quiet", "HEAD"])?;
+            run("git", &["pull", "--ff-only"])?;
+            check()?;
+            if dirty()? {
+                run("git", &["add", "-u"])?;
+                run("git", &["commit", "-m", "style: apply workspace Rust formatting"])?;
+            }
+            run("git", &["push"])?;
+            println!("All checks passed. Repository synchronized.");
+        }
+        _ => return Err("Usage: cargo xtask <check|sync>".into()),
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    match execute() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
