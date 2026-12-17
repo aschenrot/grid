@@ -1,7 +1,7 @@
 use std::fmt;
 
 pub use grid_math::GridCoord2;
-use grid_math::{GridSize2, AFFECTED_CORNER_OFFSETS, DUAL_GRID_CORNER_OFFSETS};
+use grid_math::{AFFECTED_CORNER_OFFSETS, DUAL_GRID_CORNER_OFFSETS, GridSize2};
 pub use grid_storage::{DenseGrid2D, GridRead};
 
 /// Minimal built-in cell type used by examples and demos.
@@ -413,7 +413,11 @@ impl<R: TileRule> DualGridResolver<R> {
     }
 
     /// Resolves representable dirty corners, preserving their original order.
-    pub fn resolve_logic_cell_checked<G>(&self, grid: &G, cell: LogicCellCoord) -> [Option<VisualTile>; 4]
+    pub fn resolve_logic_cell_checked<G>(
+        &self,
+        grid: &G,
+        cell: LogicCellCoord,
+    ) -> [Option<VisualTile>; 4]
     where
         G: GridRead,
         G::Cell: Occupancy,
@@ -421,7 +425,8 @@ impl<R: TileRule> DualGridResolver<R> {
         checked_affected_visual_corners_for_logic_cell(cell).map(|coord| {
             coord.map(|coord| {
                 let corner = DualGridCorner::from_visual_coord(coord);
-                self.rule.visual_tile_for_mask(corner, dual_grid_mask_at(grid, coord))
+                self.rule
+                    .visual_tile_for_mask(corner, dual_grid_mask_at(grid, coord))
             })
         })
     }
@@ -451,7 +456,10 @@ where
         .into_iter()
         .enumerate()
     {
-        if coord.and_then(|coord| grid.get(coord.coord())).is_some_and(Occupancy::is_occupied) {
+        if coord
+            .and_then(|coord| grid.get(coord.coord()))
+            .is_some_and(Occupancy::is_occupied)
+        {
             mask |= 1 << bit;
         }
     }
@@ -469,7 +477,8 @@ where
     G: GridRead,
     G::Cell: Occupancy,
 {
-    try_dual_grid_mask_for_block_origin(grid, origin).expect("visual corner exceeds coordinate range")
+    try_dual_grid_mask_for_block_origin(grid, origin)
+        .expect("visual corner exceeds coordinate range")
 }
 
 pub fn try_dual_grid_mask_for_block_origin<G>(grid: &G, origin: LogicCellCoord) -> Option<TileMask4>
@@ -477,7 +486,10 @@ where
     G: GridRead,
     G::Cell: Occupancy,
 {
-    Some(dual_grid_mask_at(grid, VisualCornerCoord::new(origin.coord().checked_offset(1, 1)?)))
+    Some(dual_grid_mask_at(
+        grid,
+        VisualCornerCoord::new(origin.coord().checked_offset(1, 1)?),
+    ))
 }
 
 /// Forms a `(width + 1) x (height + 1)` visual grid from a logic grid.
@@ -530,22 +542,30 @@ where
 
 /// Returns exactly the four visual corners affected by one changed logic cell.
 pub fn affected_visual_corners_for_logic_cell(cell: LogicCellCoord) -> [VisualCornerCoord; 4] {
-    checked_affected_visual_corners_for_logic_cell(cell).map(|corner| corner.expect("visual corner exceeds coordinate range"))
+    checked_affected_visual_corners_for_logic_cell(cell)
+        .map(|corner| corner.expect("visual corner exceeds coordinate range"))
 }
 
 /// Returns the four logic cells sampled by one visual corner in mask bit order.
 pub fn logic_cells_for_visual_corner(corner: VisualCornerCoord) -> [LogicCellCoord; 4] {
-    checked_logic_cells_for_visual_corner(corner).map(|cell| cell.expect("logic cell exceeds coordinate range"))
+    checked_logic_cells_for_visual_corner(corner)
+        .map(|cell| cell.expect("logic cell exceeds coordinate range"))
 }
 
 /// Preserves mask bit order; unrepresentable cells are absent.
-pub fn checked_logic_cells_for_visual_corner(corner: VisualCornerCoord) -> [Option<LogicCellCoord>; 4] {
-    DUAL_GRID_CORNER_OFFSETS.map(|offset| corner.coord().checked_add(offset).map(LogicCellCoord::new))
+pub fn checked_logic_cells_for_visual_corner(
+    corner: VisualCornerCoord,
+) -> [Option<LogicCellCoord>; 4] {
+    DUAL_GRID_CORNER_OFFSETS
+        .map(|offset| corner.coord().checked_add(offset).map(LogicCellCoord::new))
 }
 
 /// Preserves corner order; unrepresentable corners are absent.
-pub fn checked_affected_visual_corners_for_logic_cell(cell: LogicCellCoord) -> [Option<VisualCornerCoord>; 4] {
-    AFFECTED_CORNER_OFFSETS.map(|offset| cell.coord().checked_add(offset).map(VisualCornerCoord::new))
+pub fn checked_affected_visual_corners_for_logic_cell(
+    cell: LogicCellCoord,
+) -> [Option<VisualCornerCoord>; 4] {
+    AFFECTED_CORNER_OFFSETS
+        .map(|offset| cell.coord().checked_add(offset).map(VisualCornerCoord::new))
 }
 
 pub fn visual_tile_kind(mask: TileMask4) -> VisualTileKind {
@@ -663,7 +683,15 @@ mod tests {
     #[test]
     fn extreme_corner_sampling_preserves_bit_order() {
         let corner = VisualCornerCoord::from_xy(i32::MIN, i32::MIN);
-        assert_eq!(checked_logic_cells_for_visual_corner(corner), [None, None, None, Some(LogicCellCoord::from_xy(i32::MIN, i32::MIN))]);
+        assert_eq!(
+            checked_logic_cells_for_visual_corner(corner),
+            [
+                None,
+                None,
+                None,
+                Some(LogicCellCoord::from_xy(i32::MIN, i32::MIN))
+            ]
+        );
         let grid = DenseGrid2D::new(1, 1, true);
         assert_eq!(dual_grid_mask_at(&grid, corner), TileMask4::EMPTY);
         let cell = LogicCellCoord::from_xy(i32::MAX, i32::MAX);
