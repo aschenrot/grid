@@ -2,7 +2,7 @@ use std::fmt;
 
 pub use grid_math::GridCoord2;
 use grid_math::{AFFECTED_CORNER_OFFSETS, DUAL_GRID_CORNER_OFFSETS, GridSize2};
-pub use grid_storage::{DenseGrid2D, GridRead};
+pub use grid_storage::{DenseGrid2D, GridRead, GridSample2D};
 
 /// Minimal built-in cell type used by examples and demos.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Default)]
@@ -419,7 +419,7 @@ impl<R: TileRule> DualGridResolver<R> {
         cell: LogicCellCoord,
     ) -> [Option<VisualTile>; 4]
     where
-        G: GridRead,
+        G: GridSample2D + ?Sized,
         G::Cell: Occupancy,
     {
         checked_affected_visual_corners_for_logic_cell(cell).map(|coord| {
@@ -433,7 +433,7 @@ impl<R: TileRule> DualGridResolver<R> {
 
     pub fn resolve_logic_cell<G>(&self, grid: &G, cell: LogicCellCoord) -> [VisualTile; 4]
     where
-        G: GridRead,
+        G: GridSample2D + ?Sized,
         G::Cell: Occupancy,
     {
         affected_visual_corners_for_logic_cell(cell).map(|corner_coord| {
@@ -447,7 +447,7 @@ impl<R: TileRule> DualGridResolver<R> {
 /// Computes the 4-bit mask at a visual corner.
 pub fn dual_grid_mask_at<G>(grid: &G, corner: VisualCornerCoord) -> TileMask4
 where
-    G: GridRead,
+    G: GridSample2D + ?Sized,
     G::Cell: Occupancy,
 {
     let mut mask = 0u8;
@@ -457,7 +457,7 @@ where
         .enumerate()
     {
         if coord
-            .and_then(|coord| grid.get(coord.coord()))
+            .and_then(|coord| grid.sample(coord.coord()))
             .is_some_and(Occupancy::is_occupied)
         {
             mask |= 1 << bit;
@@ -474,7 +474,7 @@ where
 /// origin.y + 1)`.
 pub fn dual_grid_mask_for_block_origin<G>(grid: &G, origin: LogicCellCoord) -> TileMask4
 where
-    G: GridRead,
+    G: GridSample2D + ?Sized,
     G::Cell: Occupancy,
 {
     try_dual_grid_mask_for_block_origin(grid, origin)
@@ -483,7 +483,7 @@ where
 
 pub fn try_dual_grid_mask_for_block_origin<G>(grid: &G, origin: LogicCellCoord) -> Option<TileMask4>
 where
-    G: GridRead,
+    G: GridSample2D + ?Sized,
     G::Cell: Occupancy,
 {
     Some(dual_grid_mask_at(
@@ -699,6 +699,23 @@ mod tests {
         assert!(tiles[0].is_some());
         assert!(tiles[1..].iter().all(Option::is_none));
         assert_eq!(try_dual_grid_mask_for_block_origin(&grid, cell), None);
+    }
+
+    #[test]
+    fn sampling_across_negative_chunk_boundary_matches_sparse_storage() {
+        use grid_storage::{ChunkedGrid2D, SparseGrid2D};
+        let mut sparse = SparseGrid2D::new();
+        let mut chunked = ChunkedGrid2D::new(GridSize2::new(2, 2));
+        for coord in [GridCoord2::new(-1, -1), GridCoord2::new(0, 0)] {
+            sparse.set(coord, true);
+            chunked.set(coord, true, false);
+        }
+        let corner = VisualCornerCoord::ZERO;
+        assert_eq!(dual_grid_mask_at(&sparse, corner).bits(), 0b1001);
+        assert_eq!(dual_grid_mask_at(&chunked, corner), dual_grid_mask_at(&sparse, corner));
+        let resolver = DualGridResolver::default();
+        assert_eq!(resolver.resolve_logic_cell_checked(&sparse, LogicCellCoord::ZERO),
+                   resolver.resolve_logic_cell_checked(&chunked, LogicCellCoord::ZERO));
     }
 
     #[test]
