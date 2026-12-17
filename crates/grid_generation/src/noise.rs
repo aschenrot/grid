@@ -81,6 +81,7 @@ impl NoiseFieldSettings {
 /// Reusable scalar sampler preserving the legacy noise algorithm.
 pub struct NoiseField2D {
     noise: FastNoiseLite,
+    scale: f32,
 }
 
 impl NoiseField2D {
@@ -96,15 +97,50 @@ impl NoiseField2D {
         noise.set_fractal_type(Some(FractalType::FBm));
         noise.set_fractal_octaves(Some(4));
         noise.set_frequency(Some(settings.scale));
-        Ok(Self { noise })
+        Ok(Self { noise, scale: settings.scale })
+    }
+}
+
+/// Sampling failed because a transformed lattice coordinate is out of range.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub struct NoiseSampleError;
+
+fn lattice_valid(x: f32, y: f32) -> bool {
+    let range = -2147483648.0_f32..2147483648.0_f32;
+    range.contains(&x) && x != range.start && range.contains(&y) && y != range.start
+}
+
+fn skew(x: f32, y: f32) -> (f32, f32) {
+    let t = (x + y) * (0.5 * (1.7320508_f32 - 1.0));
+    (x + t, y + t)
+}
+
+impl NoiseField2D {
+    /// Checks the single warp and all four FBm lattice coordinates before evaluation.
+    /// Uses the same f32 transformation order as the pinned dependency.
+    pub fn try_sample(&self, coord: GridCoord2) -> Result<f32, NoiseSampleError> {
+        let (x, y) = (coord.x as f32, coord.y as f32);
+        let (sx, sy) = skew(x, y);
+        if !lattice_valid(sx * self.scale, sy * self.scale) {
+            return Err(NoiseSampleError);
+        }
+        let (x, y) = self.noise.domain_warp_2d(x, y);
+        let (mut sx, mut sy) = skew(x * self.scale, y * self.scale);
+        for _ in 0..4 {
+            if !lattice_valid(sx, sy) {
+                return Err(NoiseSampleError);
+            }
+            sx *= 2.0;
+            sy *= 2.0;
+        }
+        let value = (self.noise.get_noise_2d(x, y) + 1.0) / 2.0;
+        Ok((value * 1.3).clamp(0.0, 1.0))
     }
 }
 
 impl ScalarField2D for NoiseField2D {
     fn sample(&self, coord: GridCoord2) -> f32 {
-        let (x, y) = self.noise.domain_warp_2d(coord.x as f32, coord.y as f32);
-        let value = (self.noise.get_noise_2d(x, y) + 1.0) / 2.0;
-        (value * 1.3).clamp(0.0, 1.0)
+        self.try_sample(coord).expect("noise lattice coordinate out of range")
     }
 }
 
