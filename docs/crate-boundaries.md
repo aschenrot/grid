@@ -2,13 +2,16 @@
 
 ## Dependency Direction
 
-```text
-grid_math -> grid_storage -> tile_topology -> grid_prelude
-                  ^              ^
-                  |              |
-             grid_generation ----+
+Arrows below mean "depends on".
 
+```text
+grid_storage -> grid_math
+tile_topology -> grid_math + grid_storage
+grid_prelude -> grid_math + grid_storage + tile_topology
+grid_generation -> grid_math + grid_storage + tile_topology
+                + FastNoiseLite + rand
 cli_dual_grid_demo -> grid_prelude + grid_generation
+xtask -> standard library
 ```
 
 `grid_math` has no required dependencies. `grid_storage` depends only on
@@ -71,3 +74,7 @@ The default prelude has no optional features enabled. Consumers can enable
 implementations without re-exporting glam itself. Generation remains an
 explicit separate dependency. No profiling or benchmark dependency is
 introduced into the core dependency chain.
+
+Criterion is generation-only and development-only. Cargo feature unification
+can enable optional features through other consumers. The local FastNoiseLite
+patch is not a registry distribution solution; generation publication is blocked.
