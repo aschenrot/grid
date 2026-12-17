@@ -74,6 +74,10 @@ fn execute() -> Result<(), String> {
             check()?;
             println!("All checks passed.");
         }
+        [task] if task == "bench" => {
+            let output = run("cargo", &["bench", "--locked", "-p", "grid_generation", "--bench", "workspace", "--", "--measure"])?;
+            print!("{}", String::from_utf8_lossy(&output));
+        }
         [task] if task == "sync" => {
             if dirty()? {
                 return Err(
@@ -93,7 +97,7 @@ fn execute() -> Result<(), String> {
             run("git", &["push"])?;
             println!("All checks passed. Repository synchronized.");
         }
-        _ => return Err("Usage: cargo xtask <check|sync>".into()),
+        _ => return Err("Usage: cargo xtask <check|sync|bench>".into()),
     }
     Ok(())
 }
