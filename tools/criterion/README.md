@@ -16,8 +16,6 @@ Fast selects 128x128, sequential reads, 16x16 chunks and 16 dirty cells.
 Standard and full retain the complete matrix, including transactional noise fill
 and checked region allocation. Append a Criterion regex to
 fast, standard or full; e.g. cargo xtask bench fast topology.
-The filter command is an alias for fast with a required regex.
-The criterion command is an alias for full.
 
 Reports use absolute workspace paths under target/grid-statistical:
 fast, standard, full and reference. Baseline and compare share only the
