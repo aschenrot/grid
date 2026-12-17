@@ -12,6 +12,14 @@ pub struct NoiseFillSettings {
 }
 
 impl NoiseFillSettings {
+    pub fn validate(self) -> Result<(), NoiseConfigError> {
+        NoiseFieldSettings { scale: self.scale, seed: self.seed }.validate()?;
+        if !self.threshold.is_finite() {
+            return Err(NoiseConfigError::NonFiniteThreshold);
+        }
+        Ok(())
+    }
+
     pub const fn new(scale: f32, threshold: f32, seed: u32) -> Self {
         Self {
             scale,
@@ -137,6 +145,22 @@ pub struct NoiseFieldSettings {
     pub seed: u32,
 }
 
+/// Invalid noise configuration.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum NoiseConfigError {
+    InvalidScale,
+    NonFiniteThreshold,
+}
+
+impl NoiseFieldSettings {
+    pub fn validate(self) -> Result<(), NoiseConfigError> {
+        if !self.scale.is_finite() || self.scale <= 0.0 {
+            return Err(NoiseConfigError::InvalidScale);
+        }
+        Ok(())
+    }
+}
+
 /// Reusable scalar sampler preserving the legacy noise algorithm.
 pub struct NoiseField2D {
     noise: FastNoiseLite,
@@ -144,13 +168,18 @@ pub struct NoiseField2D {
 
 impl NoiseField2D {
     pub fn new(settings: NoiseFieldSettings) -> Self {
+        Self::try_new(settings).expect("invalid noise field configuration")
+    }
+
+    pub fn try_new(settings: NoiseFieldSettings) -> Result<Self, NoiseConfigError> {
+        settings.validate()?;
         let mut noise = FastNoiseLite::new();
         noise.set_seed(Some(i32::from_ne_bytes(settings.seed.to_ne_bytes())));
         noise.set_noise_type(Some(NoiseType::OpenSimplex2));
         noise.set_fractal_type(Some(FractalType::FBm));
         noise.set_fractal_octaves(Some(4));
         noise.set_frequency(Some(settings.scale));
-        Self { noise }
+        Ok(Self { noise })
     }
 }
 
@@ -233,13 +262,20 @@ where
 }
 
 pub fn fill_with_noise(grid: &mut DenseGrid2D<CellType>, settings: NoiseFillSettings) {
-    let field = NoiseField2D::new(NoiseFieldSettings {
+    try_fill_with_noise(grid, settings).expect("invalid noise fill configuration");
+}
+
+/// Validates configuration before mutating any cells.
+pub fn try_fill_with_noise(grid: &mut DenseGrid2D<CellType>, settings: NoiseFillSettings) -> Result<(), NoiseConfigError> {
+    settings.validate()?;
+    let field = NoiseField2D::try_new(NoiseFieldSettings {
         scale: settings.scale,
         seed: settings.seed,
-    });
+    })?;
     fill_from_field(grid, &field, |_, value| {
         classify_threshold(value, settings.threshold)
     });
+    Ok(())
 }
 
 /// Neighborhood used by a binary cellular automaton.
@@ -395,6 +431,18 @@ mod tests {
 
     fn snapshot(grid: &DenseGrid2D<CellType>) -> Vec<CellType> {
         grid.cells().to_vec()
+    }
+
+    #[test]
+    fn invalid_noise_configuration_does_not_mutate_grid() {
+        let mut grid = DenseGrid2D::new(2, 2, CellType::Wall);
+        for scale in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(try_fill_with_noise(&mut grid, NoiseFillSettings::new(scale, 0.5, 1)), Err(NoiseConfigError::InvalidScale));
+        }
+        assert_eq!(try_fill_with_noise(&mut grid, NoiseFillSettings::new(0.1, f32::NAN, 1)), Err(NoiseConfigError::NonFiniteThreshold));
+        assert_eq!(grid.cells(), &[CellType::Wall; 4]);
+        assert!(try_fill_with_noise(&mut grid, NoiseFillSettings::new(0.1, 2.0, 1)).is_ok());
+        assert_eq!(grid.cells(), &[CellType::Empty; 4]);
     }
 
     #[test]
