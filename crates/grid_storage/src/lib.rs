@@ -50,9 +50,14 @@ pub trait GridBounds {
     fn min(&self) -> GridCoord2;
     fn max_exclusive(&self) -> GridCoord2;
 
+    /// Checked exclusive bound. Providers with unrepresentable extents must override this.
+    fn try_max_exclusive(&self) -> Option<GridCoord2> {
+        Some(self.max_exclusive())
+    }
+
     fn try_rect(&self) -> Option<GridRect> {
         let min = self.min();
-        let max = self.max_exclusive();
+        let max = self.try_max_exclusive()?;
         let width = usize::try_from(max.x.checked_sub(min.x)?).ok()?;
         let height = usize::try_from(max.y.checked_sub(min.y)?).ok()?;
 
@@ -393,16 +398,20 @@ impl<T> GridBounds for SparseGrid2D<T> {
     }
 
     fn max_exclusive(&self) -> GridCoord2 {
-        let mut iter = self.cells.keys();
-        let Some(first) = iter.next() else {
-            return GridCoord2::ZERO;
-        };
+        self.try_max_exclusive().expect("sparse bounds exceed coordinate range")
+    }
 
-        let max_inclusive = iter.fold(*first, |max, coord| {
+    fn try_max_exclusive(&self) -> Option<GridCoord2> {
+        match self.max_inclusive() {
+            Some(max) => max.checked_offset(1, 1),
+            None => Some(GridCoord2::ZERO),
+        }
+    }
+
+    fn max_inclusive(&self) -> Option<GridCoord2> {
+        self.cells.keys().copied().reduce(|max, coord| {
             GridCoord2::new(max.x.max(coord.x), max.y.max(coord.y))
-        });
-
-        max_inclusive.offset(1, 1)
+        })
     }
 
     fn try_rect(&self) -> Option<GridRect> {
@@ -960,5 +969,19 @@ mod chunk_mut_tests {
         let mut grid = ChunkedGrid2D::new(GridSize2::new(i32::MAX as usize, i32::MAX as usize));
         assert!(grid.try_ensure_chunk(GridCoord2::ZERO, 0u64).is_none());
         assert!(grid.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod sparse_bound_invariant_tests {
+    use super::*;
+    #[test]
+    fn inclusive_bounds_support_maximum_coordinate() {
+        let mut grid = SparseGrid2D::new();
+        let coord = GridCoord2::new(i32::MAX, i32::MAX);
+        grid.set(coord, true);
+        assert_eq!(grid.max_inclusive(), Some(coord));
+        assert_eq!(grid.try_max_exclusive(), None);
+        assert_eq!(grid.try_rect(), None);
     }
 }
