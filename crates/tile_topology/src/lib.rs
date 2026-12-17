@@ -228,6 +228,15 @@ impl VisualTileRotation {
         }
     }
 
+    /// Constructs a rotation only when it is a multiple of 90 degrees.
+    pub const fn try_new(degrees_cw: u16) -> Option<Self> {
+        if degrees_cw % 90 == 0 {
+            Some(Self::new(degrees_cw))
+        } else {
+            None
+        }
+    }
+
     pub const fn degrees_cw(self) -> u16 {
         self.degrees_cw
     }
@@ -445,15 +454,37 @@ where
     G::Cell: Occupancy,
     R: TileRule,
 {
-    let logic_size = grid.size();
-    let visual_size = GridSize2::new(logic_size.width + 1, logic_size.height + 1);
+    try_form_visual_tiles_with_rule(grid, rule)
+        .expect("visual grid dimensions exceed supported limits")
+}
 
-    DenseGrid2D::from_fn(visual_size, |coord| {
+/// Returns None when the visual dimensions or cell count cannot be represented.
+/// Allocation failures are not handled by this method.
+pub fn try_form_visual_tiles_with_rule<G, R>(grid: &G, rule: &R) -> Option<DenseGrid2D<VisualTile>>
+where
+    G: GridRead,
+    G::Cell: Occupancy,
+    R: TileRule,
+{
+    let logic_size = grid.size();
+    let visual_size = GridSize2::new(
+        logic_size.width.checked_add(1)?,
+        logic_size.height.checked_add(1)?,
+    );
+    if !visual_size.fits_i32_coords() {
+        return None;
+    }
+    let count = visual_size.width.checked_mul(visual_size.height)?;
+    if count.checked_mul(std::mem::size_of::<VisualTile>())? > isize::MAX as usize {
+        return None;
+    }
+
+    Some(DenseGrid2D::from_fn(visual_size, |coord| {
         let visual_corner = VisualCornerCoord::new(coord);
         let corner = DualGridCorner::from_visual_coord(visual_corner);
         let mask = dual_grid_mask_at(grid, visual_corner);
         rule.visual_tile_for_mask(corner, mask)
-    })
+    }))
 }
 
 /// Returns exactly the four visual corners affected by one changed logic cell.
@@ -576,6 +607,27 @@ mod tests {
         assert!(parts.next().is_none(), "fixture coord has extra values");
 
         GridCoord2::new(x, y)
+    }
+
+    #[test]
+    fn checked_rotation_rejects_non_quarter_turns() {
+        assert_eq!(VisualTileRotation::try_new(47), None);
+        assert_eq!(VisualTileRotation::try_new(450), Some(VisualTileRotation::DEG_90));
+    }
+
+    #[test]
+    fn checked_visual_grid_rejects_oversized_dimensions() {
+        struct OversizedGrid;
+        impl GridRead for OversizedGrid {
+            type Cell = CellType;
+            fn size(&self) -> GridSize2 {
+                GridSize2::new(usize::MAX, 1)
+            }
+            fn get(&self, _: GridCoord2) -> Option<&Self::Cell> {
+                None
+            }
+        }
+        assert!(try_form_visual_tiles_with_rule(&OversizedGrid, &StandardTileRule).is_none());
     }
 
     #[test]
