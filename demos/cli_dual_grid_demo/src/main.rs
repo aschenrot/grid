@@ -65,7 +65,7 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<CliAction, Strin
         [arg] if arg == "--help" || arg == "-h" => Ok(CliAction::Help),
         [arg] if arg == "--random-seed" => Ok(CliAction::Run(SeedSelection::Random)),
         [arg] if arg.starts_with("--seed=") => parse_seed_argument(&arg["--seed=".len()..]),
-        [seed] => parse_seed_value(seed).map(|seed| CliAction::Run(SeedSelection::Fixed(seed))),
+        [seed] => parse_seed_argument(seed),
         [flag, value] if flag == "--seed" || flag == "-s" => parse_seed_argument(value),
         _ => Err(format!("unsupported arguments: {}", args.join(" "))),
     }
@@ -86,7 +86,7 @@ fn parse_seed_value(value: &str) -> Result<u32, String> {
 }
 
 fn print_help() {
-    println!("Usage: cli_dual_grid_demo [SEED]");
+    println!("Usage: cli_dual_grid_demo [SEED|random]");
     println!("       cli_dual_grid_demo --seed <u32|random>");
     println!("       cli_dual_grid_demo --random-seed");
 }
@@ -166,6 +166,7 @@ mod tests {
 
     #[test]
     fn accepts_random_seed_flags() {
+        assert_eq!(parse(&["random"]), Ok(CliAction::Run(SeedSelection::Random)));
         assert_eq!(
             parse(&["--random-seed"]),
             Ok(CliAction::Run(SeedSelection::Random))
