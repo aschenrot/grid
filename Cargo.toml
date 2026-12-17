@@ -7,6 +7,7 @@ members = [
   "crates/grid_generation",
   "crates/grid_prelude",
   "demos/cli_dual_grid_demo",
+  "xtask",
 ]
 
 default-members = [
