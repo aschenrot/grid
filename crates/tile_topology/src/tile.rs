@@ -1,5 +1,5 @@
+use crate::{DualGridCorner, TileMask4, VisualCornerCoord};
 use std::fmt;
-use crate::{DualGridCorner, VisualCornerCoord, TileMask4};
 
 /// Neutral visual topology class for a 4-bit mask.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Default)]

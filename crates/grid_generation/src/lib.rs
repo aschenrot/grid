@@ -6,9 +6,17 @@ mod noise;
 mod pattern;
 mod region;
 
-pub use automata::{AutomataBoundary, AutomataNeighborhood, AutomataRule, cellular_automata_step, cellular_automata_step_into, try_cellular_automata_step};
-pub use field::{CombinedField, ConstantField, MappedField, RemappedField, ScalarField2D, ScalarFieldExt};
-pub use noise::{NoiseConfigError, NoiseField2D, NoiseFieldSettings, NoiseFillSettings, SeededGridGenerator, classify_threshold, fill_with_noise, try_fill_with_noise};
+pub use automata::{
+    AutomataBoundary, AutomataNeighborhood, AutomataRule, cellular_automata_step,
+    cellular_automata_step_into, try_cellular_automata_step,
+};
+pub use field::{
+    CombinedField, ConstantField, MappedField, RemappedField, ScalarField2D, ScalarFieldExt,
+};
+pub use noise::{
+    NoiseConfigError, NoiseField2D, NoiseFieldSettings, NoiseFillSettings, SeededGridGenerator,
+    classify_threshold, fill_with_noise, try_fill_with_noise,
+};
 pub use pattern::test_pattern;
 pub use region::{RegionWriteError, fill_from_field, try_generate_region, try_write_region};
 

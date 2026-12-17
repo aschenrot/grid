@@ -1,4 +1,8 @@
-use crate::{DualGridCorner, LogicCellCoord, VisualCornerCoord, Occupancy, StandardTileRule, TileRule, VisualTile, affected_visual_corners_for_logic_cells, affected_visual_corners_for_logic_cell, checked_affected_visual_corners_for_logic_cell, dual_grid_mask_at};
+use crate::{
+    DualGridCorner, LogicCellCoord, Occupancy, StandardTileRule, TileRule, VisualCornerCoord,
+    VisualTile, affected_visual_corners_for_logic_cell, affected_visual_corners_for_logic_cells,
+    checked_affected_visual_corners_for_logic_cell, dual_grid_mask_at,
+};
 use grid_math::GridSize2;
 use grid_storage::{DenseGrid2D, GridRead, GridSample2D};
 

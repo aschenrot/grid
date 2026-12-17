@@ -1,4 +1,4 @@
-use grid_math::{GridCoord2, AFFECTED_CORNER_OFFSETS, DUAL_GRID_CORNER_OFFSETS};
+use grid_math::{AFFECTED_CORNER_OFFSETS, DUAL_GRID_CORNER_OFFSETS, GridCoord2};
 
 /// Coordinate in the logic-cell grid.
 #[derive(Debug, Copy, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]

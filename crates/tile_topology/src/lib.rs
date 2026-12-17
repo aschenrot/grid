@@ -8,10 +8,9 @@ mod rule;
 mod tile;
 
 pub use coord::{
-    DualGridCorner, LogicCellCoord, VisualCornerCoord,
-    affected_visual_corners_for_logic_cell, affected_visual_corners_for_logic_cells,
-    checked_affected_visual_corners_for_logic_cell, checked_logic_cells_for_visual_corner,
-    logic_cells_for_visual_corner,
+    DualGridCorner, LogicCellCoord, VisualCornerCoord, affected_visual_corners_for_logic_cell,
+    affected_visual_corners_for_logic_cells, checked_affected_visual_corners_for_logic_cell,
+    checked_logic_cells_for_visual_corner, logic_cells_for_visual_corner,
 };
 pub use mask::{
     DualGridMask, TileMask4, dual_grid_mask_at, dual_grid_mask_for_block_origin,
@@ -19,9 +18,8 @@ pub use mask::{
 };
 pub use occupancy::{CellType, Occupancy};
 pub use resolver::{
-    DualGridResolver, form_visual_tiles, form_visual_tiles_with_rule,
-    try_form_visual_region, try_form_visual_region_with_rule, try_form_visual_tiles,
-    try_form_visual_tiles_with_rule,
+    DualGridResolver, form_visual_tiles, form_visual_tiles_with_rule, try_form_visual_region,
+    try_form_visual_region_with_rule, try_form_visual_tiles, try_form_visual_tiles_with_rule,
 };
 pub use rule::{StandardTileRule, TileRule};
 pub use tile::{
@@ -474,7 +472,11 @@ mod rule_contract_tests {
             fn visual_tile_for_mask(&self, corner: DualGridCorner, mask: TileMask4) -> VisualTile {
                 VisualTile::new(
                     corner,
-                    VisualTileDescriptor::new(mask, VisualTileKind::Debug, VisualTileRotation::DEG_90),
+                    VisualTileDescriptor::new(
+                        mask,
+                        VisualTileKind::Debug,
+                        VisualTileRotation::DEG_90,
+                    ),
                 )
             }
         }
@@ -482,10 +484,9 @@ mod rule_contract_tests {
         let grid = DenseGrid2D::new(1, 1, true);
         let resolver = DualGridResolver::new(CustomRule);
         let full = resolver.form_visual_tiles(&grid);
-        let region = resolver.try_resolve_region(
-            &grid,
-            grid_math::GridRect::from_size(GridSize2::new(2, 2)),
-        ).unwrap();
+        let region = resolver
+            .try_resolve_region(&grid, grid_math::GridRect::from_size(GridSize2::new(2, 2)))
+            .unwrap();
         assert_eq!(full, region);
         let updates = resolver.resolve_logic_cells(&grid, [LogicCellCoord::ZERO]);
         assert_eq!(updates.len(), 4);

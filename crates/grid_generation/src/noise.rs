@@ -1,9 +1,9 @@
+use crate::{ScalarField2D, fill_from_field};
 use fastnoise_lite::{FastNoiseLite, FractalType, NoiseType};
 use grid_math::GridCoord2;
 use grid_storage::DenseGrid2D;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use tile_topology::CellType;
-use crate::{ScalarField2D, fill_from_field};
 
 #[derive(Debug, Copy, Clone, PartialEq)]
 pub struct NoiseFillSettings {

@@ -5,9 +5,9 @@ mod process;
 mod sync;
 mod validation;
 
-use std::{env, path::Path, process::ExitCode};
 use benchmark::{quick_bench, statistical_bench};
 use export::export_benchmarks;
+use std::{env, path::Path, process::ExitCode};
 use validation::check;
 
 fn execute() -> Result<(), String> {

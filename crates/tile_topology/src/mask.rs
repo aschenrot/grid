@@ -1,4 +1,4 @@
-use crate::{LogicCellCoord, VisualCornerCoord, Occupancy, checked_logic_cells_for_visual_corner};
+use crate::{LogicCellCoord, Occupancy, VisualCornerCoord, checked_logic_cells_for_visual_corner};
 use grid_storage::GridSample2D;
 
 /// Four-bit dual-grid occupancy mask for one visual corner.

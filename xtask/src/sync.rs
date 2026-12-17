@@ -6,9 +6,7 @@ fn dirty() -> Result<bool, String> {
 
 pub(crate) fn sync() -> Result<(), String> {
     if dirty()? {
-        return Err(
-            "Tracked working tree is not clean. Commit or stash changes first.".into(),
-        );
+        return Err("Tracked working tree is not clean. Commit or stash changes first.".into());
     }
     run("git", &["symbolic-ref", "--quiet", "HEAD"])?;
     run("git", &["pull", "--ff-only"])?;

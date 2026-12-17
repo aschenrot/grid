@@ -1,5 +1,8 @@
 use crate::{GridBounds, GridRead, GridWrite};
-use grid_math::{ALL_NEIGHBORS_2D, GridCoord2, GridCoord3, GridRect, GridSize2, GridSize3, ORTHOGONAL_NEIGHBORS_2D, coord_from_row_major_index, row_major_index, row_major_index_3d};
+use grid_math::{
+    ALL_NEIGHBORS_2D, GridCoord2, GridCoord3, GridRect, GridSize2, GridSize3,
+    ORTHOGONAL_NEIGHBORS_2D, coord_from_row_major_index, row_major_index, row_major_index_3d,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DenseGrid2D<T> {

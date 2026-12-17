@@ -1,5 +1,9 @@
-use std::{env, path::{Path, PathBuf}, process::Command};
-use crate::{process::run, baseline};
+use crate::{baseline, process::run};
+use std::{
+    env,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 pub(crate) fn quick_bench() -> Result<(), String> {
     let output = run(
