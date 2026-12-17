@@ -32,7 +32,7 @@ fn execute() -> Result<(), String> {
         [task] if task == "sync" => sync::sync()?,
         _ => {
             return Err(
-                "Usage: cargo xtask <check|sync|bench [quick|fast|standard|full|filter|baseline|compare|export]>".into(),
+                "Usage: cargo xtask <check|sync|bench [quick|fast|standard|full|baseline|compare|export]>".into(),
             );
         }
     }
