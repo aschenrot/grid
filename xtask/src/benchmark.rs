@@ -45,7 +45,7 @@ pub(crate) fn statistical_bench(args: &[String]) -> Result<(), String> {
             [mode, filter]
                 if matches!(
                     mode.as_str(),
-                    "fast" | "standard" | "full" | "filter"
+                    "fast" | "standard" | "full"
                 ) =>
             {
                 (mode.as_str(), Some(filter.as_str()))
