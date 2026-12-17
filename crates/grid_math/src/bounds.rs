@@ -144,12 +144,17 @@ mod tests {
     #[test]
     fn wide_world_bounds_are_representable() {
         let width = u32::MAX as usize;
-        let rect = GridRect::try_new(GridCoord2::new(i32::MIN, 0), GridSize2::new(width, 1)).unwrap();
+        let rect =
+            GridRect::try_new(GridCoord2::new(i32::MIN, 0), GridSize2::new(width, 1)).unwrap();
         assert_eq!(rect.max_exclusive(), GridCoord2::new(i32::MAX, 1));
         assert_eq!(rect.iter().next(), Some(rect.origin));
         assert!(rect.contains(GridCoord2::new(i32::MAX - 1, 0)));
         assert!(!rect.contains(GridCoord2::new(i32::MAX, 0)));
-        let bounds = GridBox::try_new(GridCoord3::new(i32::MIN, 0, 0), GridSize3::new(width, 1, 1)).unwrap();
-        assert_eq!(bounds.checked_max_exclusive(), Some(GridCoord3::new(i32::MAX, 1, 1)));
+        let bounds =
+            GridBox::try_new(GridCoord3::new(i32::MIN, 0, 0), GridSize3::new(width, 1, 1)).unwrap();
+        assert_eq!(
+            bounds.checked_max_exclusive(),
+            Some(GridCoord3::new(i32::MAX, 1, 1))
+        );
     }
 }
