@@ -712,10 +712,15 @@ mod tests {
         }
         let corner = VisualCornerCoord::ZERO;
         assert_eq!(dual_grid_mask_at(&sparse, corner).bits(), 0b1001);
-        assert_eq!(dual_grid_mask_at(&chunked, corner), dual_grid_mask_at(&sparse, corner));
+        assert_eq!(
+            dual_grid_mask_at(&chunked, corner),
+            dual_grid_mask_at(&sparse, corner)
+        );
         let resolver = DualGridResolver::default();
-        assert_eq!(resolver.resolve_logic_cell_checked(&sparse, LogicCellCoord::ZERO),
-                   resolver.resolve_logic_cell_checked(&chunked, LogicCellCoord::ZERO));
+        assert_eq!(
+            resolver.resolve_logic_cell_checked(&sparse, LogicCellCoord::ZERO),
+            resolver.resolve_logic_cell_checked(&chunked, LogicCellCoord::ZERO)
+        );
     }
 
     #[test]
