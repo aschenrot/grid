@@ -437,7 +437,8 @@ impl<R: TileRule> DualGridResolver<R> {
             .into_iter()
             .map(|coord| {
                 let corner = DualGridCorner::from_visual_coord(coord);
-                self.rule.visual_tile_for_mask(corner, dual_grid_mask_at(grid, coord))
+                self.rule
+                    .visual_tile_for_mask(corner, dual_grid_mask_at(grid, coord))
             })
             .collect()
     }
@@ -597,11 +598,17 @@ where
 {
     let mut corners = std::collections::BTreeSet::new();
     for cell in cells {
-        for corner in checked_affected_visual_corners_for_logic_cell(cell).into_iter().flatten() {
+        for corner in checked_affected_visual_corners_for_logic_cell(cell)
+            .into_iter()
+            .flatten()
+        {
             corners.insert((corner.y(), corner.x()));
         }
     }
-    corners.into_iter().map(|(y, x)| VisualCornerCoord::from_xy(x, y)).collect()
+    corners
+        .into_iter()
+        .map(|(y, x)| VisualCornerCoord::from_xy(x, y))
+        .collect()
 }
 
 /// Returns exactly the four visual corners affected by one changed logic cell.
@@ -851,7 +858,10 @@ mod tests {
         }
         assert_eq!(visual, resolver.form_visual_tiles(&grid));
         assert!(resolver.resolve_logic_cells(&grid, []).is_empty());
-        assert_eq!(affected_visual_corners_for_logic_cells([LogicCellCoord::from_xy(i32::MAX, i32::MAX)]), vec![VisualCornerCoord::from_xy(i32::MAX, i32::MAX)]);
+        assert_eq!(
+            affected_visual_corners_for_logic_cells([LogicCellCoord::from_xy(i32::MAX, i32::MAX)]),
+            vec![VisualCornerCoord::from_xy(i32::MAX, i32::MAX)]
+        );
     }
 
     #[test]
