@@ -274,3 +274,19 @@ fn chunk_max_exclusive(chunk_coord: GridCoord2, chunk_size: GridSize2) -> GridCo
             .expect("chunk max y overflows i32"),
     )
 }
+
+#[cfg(test)]
+mod wide_bounds_tests {
+    use super::*;
+
+    #[test]
+    fn distant_cells_have_representable_bounds() {
+        let mut grid = ChunkedGrid2D::new(GridSize2::new(1, 1));
+        assert_eq!(grid.set(GridCoord2::new(i32::MIN, 0), true, false), Some(false));
+        assert_eq!(grid.set(GridCoord2::new(i32::MAX - 1, 0), true, false), Some(false));
+        let rect = grid.try_rect().unwrap();
+        assert_eq!(rect.origin, GridCoord2::new(i32::MIN, 0));
+        assert_eq!(rect.size, GridSize2::new(u32::MAX as usize, 1));
+        assert_eq!(rect.checked_max_exclusive(), Some(GridCoord2::new(i32::MAX, 1)));
+    }
+}
