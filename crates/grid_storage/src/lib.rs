@@ -557,8 +557,22 @@ impl<T> GridBounds for ChunkedGrid2D<T> {
             return None;
         }
 
-        let min = self.min();
-        let max = self.max_exclusive();
+        let mut min_x = i64::MAX;
+        let mut min_y = i64::MAX;
+        let mut max_x = i64::MIN;
+        let mut max_y = i64::MIN;
+        let width = i64::from(usize_to_i32(self.chunk_size.width));
+        let height = i64::from(usize_to_i32(self.chunk_size.height));
+        for coord in self.chunks.keys() {
+            let x = i64::from(coord.x) * width;
+            let y = i64::from(coord.y) * height;
+            min_x = min_x.min(x);
+            min_y = min_y.min(y);
+            max_x = max_x.max(x + width);
+            max_y = max_y.max(y + height);
+        }
+        let min = GridCoord2::new(i32::try_from(min_x).ok()?, i32::try_from(min_y).ok()?);
+        let max = GridCoord2::new(i32::try_from(max_x).ok()?, i32::try_from(max_y).ok()?);
         let width = usize::try_from(max.x.checked_sub(min.x)?).ok()?;
         let height = usize::try_from(max.y.checked_sub(min.y)?).ok()?;
 
@@ -757,6 +771,13 @@ mod coordinate_limit_tests {
         let grid = ChunkedGrid2D::<u8>::new(GridSize2::new(3, 3));
         let coord = GridCoord2::new(i32::MIN, i32::MAX);
         assert_eq!(grid.local_coord_for(coord), GridCoord2::new(1, 1));
+    }
+
+    #[test]
+    fn chunk_bounds_reject_unrepresentable_extent() {
+        let mut grid = ChunkedGrid2D::new(GridSize2::new(3, 3));
+        grid.ensure_chunk(GridCoord2::new(i32::MAX, 0), 0u8);
+        assert_eq!(grid.try_rect(), None);
     }
 
     #[test]
