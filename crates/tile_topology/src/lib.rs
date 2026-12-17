@@ -222,16 +222,21 @@ impl VisualTileRotation {
     pub const DEG_180: Self = Self::new(180);
     pub const DEG_270: Self = Self::new(270);
 
+    /// Constructs a quarter-turn rotation, normalizing full turns.
+    /// Panics for angles that are not multiples of 90 degrees.
     pub const fn new(degrees_cw: u16) -> Self {
-        Self {
-            degrees_cw: degrees_cw % 360,
+        match Self::try_new(degrees_cw) {
+            Some(rotation) => rotation,
+            None => panic!("rotation must be a multiple of 90 degrees"),
         }
     }
 
     /// Constructs a rotation only when it is a multiple of 90 degrees.
     pub const fn try_new(degrees_cw: u16) -> Option<Self> {
-        if degrees_cw % 90 == 0 {
-            Some(Self::new(degrees_cw))
+        if degrees_cw.is_multiple_of(90) {
+            Some(Self {
+                degrees_cw: degrees_cw % 360,
+            })
         } else {
             None
         }
@@ -613,6 +618,12 @@ mod tests {
     fn checked_rotation_rejects_non_quarter_turns() {
         assert_eq!(VisualTileRotation::try_new(47), None);
         assert_eq!(VisualTileRotation::try_new(450), Some(VisualTileRotation::DEG_90));
+    }
+
+    #[test]
+    #[should_panic(expected = "rotation must be a multiple of 90 degrees")]
+    fn legacy_rotation_constructor_rejects_invalid_angles() {
+        VisualTileRotation::new(47);
     }
 
     #[test]
