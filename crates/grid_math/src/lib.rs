@@ -26,7 +26,8 @@ impl GridCoord2 {
 
     /// Panics on coordinate overflow in every build profile.
     pub const fn offset(self, dx: i32, dy: i32) -> Self {
-        self.checked_offset(dx, dy).expect("grid coordinate overflow")
+        self.checked_offset(dx, dy)
+            .expect("grid coordinate overflow")
     }
 }
 
@@ -104,7 +105,8 @@ impl GridCoord3 {
 
     /// Panics on coordinate overflow in every build profile.
     pub const fn offset(self, dx: i32, dy: i32, dz: i32) -> Self {
-        self.checked_offset(dx, dy, dz).expect("grid coordinate overflow")
+        self.checked_offset(dx, dy, dz)
+            .expect("grid coordinate overflow")
     }
 }
 
@@ -214,8 +216,12 @@ impl GridRect {
 
     pub fn checked_max_exclusive(self) -> Option<GridCoord2> {
         Some(GridCoord2::new(
-            self.origin.x.checked_add(i32::try_from(self.size.width).ok()?)?,
-            self.origin.y.checked_add(i32::try_from(self.size.height).ok()?)?,
+            self.origin
+                .x
+                .checked_add(i32::try_from(self.size.width).ok()?)?,
+            self.origin
+                .y
+                .checked_add(i32::try_from(self.size.height).ok()?)?,
         ))
     }
 
@@ -226,7 +232,8 @@ impl GridRect {
     }
 
     pub fn max_exclusive(self) -> GridCoord2 {
-        self.checked_max_exclusive().expect("grid rect extent exceeds coordinate range")
+        self.checked_max_exclusive()
+            .expect("grid rect extent exceeds coordinate range")
     }
 
     pub fn try_iter(self) -> Option<GridRectIter> {
@@ -239,7 +246,8 @@ impl GridRect {
     }
 
     pub fn iter(self) -> GridRectIter {
-        self.try_iter().expect("grid rect extent exceeds coordinate range")
+        self.try_iter()
+            .expect("grid rect extent exceeds coordinate range")
     }
 }
 
@@ -484,7 +492,10 @@ mod tests {
         assert_eq!(max.checked_offset(1, 0), None);
         assert_eq!(min.checked_sub(GridCoord2::new(1, 0)), None);
         assert_eq!(min.checked_sub(min), Some(GridCoord2::ZERO));
-        assert_eq!(GridCoord3::new(0, 0, i32::MAX).checked_offset(0, 0, 1), None);
+        assert_eq!(
+            GridCoord3::new(0, 0, i32::MAX).checked_offset(0, 0, 1),
+            None
+        );
     }
 
     #[test]
