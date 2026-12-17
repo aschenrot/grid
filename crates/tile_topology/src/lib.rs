@@ -412,6 +412,15 @@ impl<R: TileRule> DualGridResolver<R> {
         form_visual_tiles_with_rule(grid, &self.rule)
     }
 
+    /// Resolves an explicit world-space rectangle of visual corners.
+    pub fn try_resolve_region<G>(&self, grid: &G, region: grid_math::GridRect) -> Option<DenseGrid2D<VisualTile>>
+    where
+        G: GridSample2D + ?Sized,
+        G::Cell: Occupancy,
+    {
+        try_form_visual_region_with_rule(grid, region, &self.rule)
+    }
+
     /// Resolves representable dirty corners, preserving their original order.
     pub fn resolve_logic_cell_checked<G>(
         &self,
@@ -524,16 +533,29 @@ where
         logic_size.width.checked_add(1)?,
         logic_size.height.checked_add(1)?,
     );
-    if !visual_size.fits_i32_coords() {
-        return None;
-    }
-    let count = visual_size.width.checked_mul(visual_size.height)?;
-    if count.checked_mul(std::mem::size_of::<VisualTile>())? > isize::MAX as usize {
-        return None;
-    }
+    try_form_visual_region_with_rule(grid, grid_math::GridRect::from_size(visual_size), rule)
+}
 
-    DenseGrid2D::try_from_fn(visual_size, |coord| {
-        let visual_corner = VisualCornerCoord::new(coord);
+/// Resolves a half-open world-space rectangle of visual corners.
+/// The returned grid is locally indexed; each tile retains its world corner.
+/// Samples outside the requested rectangle are not clipped.
+pub fn try_form_visual_region<G>(grid: &G, region: grid_math::GridRect) -> Option<DenseGrid2D<VisualTile>>
+where
+    G: GridSample2D + ?Sized,
+    G::Cell: Occupancy,
+{
+    try_form_visual_region_with_rule(grid, region, &StandardTileRule)
+}
+
+pub fn try_form_visual_region_with_rule<G, R>(grid: &G, region: grid_math::GridRect, rule: &R) -> Option<DenseGrid2D<VisualTile>>
+where
+    G: GridSample2D + ?Sized,
+    G::Cell: Occupancy,
+    R: TileRule,
+{
+    region.checked_max_exclusive()?;
+    DenseGrid2D::try_from_fn(region.size, |local| {
+        let visual_corner = VisualCornerCoord::new(region.origin + local);
         let corner = DualGridCorner::from_visual_coord(visual_corner);
         let mask = dual_grid_mask_at(grid, visual_corner);
         rule.visual_tile_for_mask(corner, mask)
@@ -721,6 +743,25 @@ mod tests {
             resolver.resolve_logic_cell_checked(&sparse, LogicCellCoord::ZERO),
             resolver.resolve_logic_cell_checked(&chunked, LogicCellCoord::ZERO)
         );
+    }
+
+    #[test]
+    fn adjacent_regions_match_whole_region_across_chunk_boundary() {
+        use grid_math::GridRect;
+        use grid_storage::ChunkedGrid2D;
+        let mut grid = ChunkedGrid2D::new(GridSize2::new(2, 2));
+        grid.set(GridCoord2::new(-1, 0), true, false);
+        grid.set(GridCoord2::new(0, 0), true, false);
+        let whole = try_form_visual_region(&grid, GridRect::new(GridCoord2::new(-2, 0), GridSize2::new(4, 2))).unwrap();
+        for x in [-2, 0] {
+            let part = try_form_visual_region(&grid, GridRect::new(GridCoord2::new(x, 0), GridSize2::new(2, 2))).unwrap();
+            for (local, tile) in part.iter_cells() {
+                assert_eq!(whole.get(GridCoord2::new(x + 2 + local.x, local.y)), Some(tile));
+                assert_eq!(tile.visual_corner_coord().coord(), GridCoord2::new(x + local.x, local.y));
+            }
+        }
+        assert_eq!(whole.get(GridCoord2::new(2, 1)).unwrap().descriptor().mask().bits(), 0b0011);
+        assert!(try_form_visual_region(&grid, GridRect::new(GridCoord2::new(i32::MAX, 0), GridSize2::new(1, 1))).is_none());
     }
 
     #[test]
