@@ -610,14 +610,41 @@ impl<T> GridBounds for ChunkedGrid2D<T> {
     }
 }
 
+/// Mutable cell access to a chunk without allowing its dimensions to change.
+pub struct ChunkMut<'a, T> {
+    grid: &'a mut DenseGrid2D<T>,
+}
+
+impl<T> ChunkMut<'_, T> {
+    pub fn size(&self) -> GridSize2 {
+        self.grid.size()
+    }
+
+    pub fn get(&self, coord: GridCoord2) -> Option<&T> {
+        self.grid.get(coord)
+    }
+
+    pub fn get_mut(&mut self, coord: GridCoord2) -> Option<&mut T> {
+        self.grid.get_mut(coord)
+    }
+
+    pub fn set(&mut self, coord: GridCoord2, value: T) -> bool {
+        self.grid.set(coord, value)
+    }
+
+    pub fn cells_mut(&mut self) -> &mut [T] {
+        self.grid.cells_mut()
+    }
+}
+
 impl<T: Clone> ChunkedGrid2D<T> {
     /// Returns None if the complete chunk extent cannot fit in i32 coordinates.
-    /// Allocation failures are not handled by this method.
+    /// Returns None also if dense cell allocation fails.
     pub fn try_ensure_chunk(
         &mut self,
         chunk_coord: GridCoord2,
         default: T,
-    ) -> Option<&mut DenseGrid2D<T>> {
+    ) -> Option<ChunkMut<'_, T>> {
         let width = i64::from(usize_to_i32(self.chunk_size.width));
         let height = i64::from(usize_to_i32(self.chunk_size.height));
         let x = i64::from(chunk_coord.x) * width;
@@ -626,24 +653,26 @@ impl<T: Clone> ChunkedGrid2D<T> {
         i32::try_from(y).ok()?;
         i32::try_from(x + width).ok()?;
         i32::try_from(y + height).ok()?;
-        Some(
-            self.chunks
-                .entry(chunk_coord)
-                .or_insert_with(|| DenseGrid2D::filled(self.chunk_size, default)),
-        )
+        let grid = match self.chunks.entry(chunk_coord) {
+            std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                entry.insert(DenseGrid2D::try_filled(self.chunk_size, default)?)
+            }
+        };
+        Some(ChunkMut { grid })
     }
 
     /// Panics if the complete chunk extent is not representable.
-    pub fn ensure_chunk(&mut self, chunk_coord: GridCoord2, default: T) -> &mut DenseGrid2D<T> {
+    pub fn ensure_chunk(&mut self, chunk_coord: GridCoord2, default: T) -> ChunkMut<'_, T> {
         self.try_ensure_chunk(chunk_coord, default)
-            .expect("chunk extent exceeds i32 coordinates")
+            .expect("invalid chunk extent or dense allocation")
     }
 
     /// Returns None without inserting a chunk if its extent is not representable.
     pub fn set(&mut self, coord: GridCoord2, value: T, default: T) -> Option<T> {
         let chunk_coord = self.chunk_coord_for(coord);
         let local_coord = self.local_coord_for(coord);
-        let chunk = self.try_ensure_chunk(chunk_coord, default)?;
+        let mut chunk = self.try_ensure_chunk(chunk_coord, default)?;
         let old = chunk.get(local_coord).cloned();
         chunk.set(local_coord, value);
         old
@@ -875,5 +904,28 @@ mod dense_constructor_tests {
                 .get(GridCoord3::ZERO),
             Some(&7)
         );
+    }
+}
+
+#[cfg(test)]
+mod chunk_mut_tests {
+    use super::*;
+
+    #[test]
+    fn chunk_mutation_preserves_dimensions() {
+        let mut grid = ChunkedGrid2D::new(GridSize2::new(2, 3));
+        let mut chunk = grid.try_ensure_chunk(GridCoord2::ZERO, 0).unwrap();
+        assert_eq!(chunk.size(), GridSize2::new(2, 3));
+        assert!(chunk.set(GridCoord2::new(1, 2), 7));
+        assert!(!chunk.set(GridCoord2::new(2, 2), 9));
+        assert_eq!(grid.get(GridCoord2::new(1, 2)), Some(&7));
+        assert_eq!(grid.iter_cells().count(), 6);
+    }
+
+    #[test]
+    fn impossible_dense_chunk_allocation_is_rejected() {
+        let mut grid = ChunkedGrid2D::new(GridSize2::new(i32::MAX as usize, i32::MAX as usize));
+        assert!(grid.try_ensure_chunk(GridCoord2::ZERO, 0u64).is_none());
+        assert!(grid.is_empty());
     }
 }
