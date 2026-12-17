@@ -2,12 +2,10 @@ use std::{env, process::Command};
 
 pub(crate) fn export_benchmarks() -> Result<(), String> {
     let root = env::current_dir().map_err(|e| e.to_string())?;
-    // Include legacy locations without moving or deleting any measurements.
-    let paths = [
-        root.join("target/criterion"),
-        root.join("target/grid-statistical"),
-        root.join("crates/grid_generation/target/grid-statistical"),
-    ];
+    let source = root.join("target/grid-statistical");
+    if !source.is_dir() {
+        return Err("No benchmark measurements found".into());
+    }
     let export = root.join("target/benchmark-exports");
     std::fs::create_dir_all(&export).map_err(|e| e.to_string())?;
     let stamp = std::time::SystemTime::now()
@@ -16,15 +14,7 @@ pub(crate) fn export_benchmarks() -> Result<(), String> {
         .as_nanos();
     let destination = export.join(stamp.to_string());
     std::fs::create_dir(&destination).map_err(|e| e.to_string())?;
-    let mut count = 0;
-    for (source, name) in paths
-        .iter()
-        .zip(["legacy-full", "profiles", "legacy-relative"])
-    {
-        if !source.is_dir() {
-            continue;
-        }
-        let archive = destination.join(format!("{name}.zip"));
+    let archive = destination.join("profiles.zip");
         let status = Command::new("tar")
             .arg("-a")
             .arg("-c")
@@ -38,11 +28,6 @@ pub(crate) fn export_benchmarks() -> Result<(), String> {
         if !status.success() {
             return Err(format!("Archive failed: {status}"));
         }
-        count += 1;
-    }
-    if count == 0 {
-        return Err("No benchmark measurements found".into());
-    }
-    println!("Exported {count} archives to {}", destination.display());
+    println!("Exported benchmark archive to {}", destination.display());
     Ok(())
 }
