@@ -212,31 +212,41 @@ impl GridRect {
             && usize::try_from(y).is_ok_and(|y| y < self.size.height)
     }
 
+    pub fn checked_max_exclusive(self) -> Option<GridCoord2> {
+        Some(GridCoord2::new(
+            self.origin.x.checked_add(i32::try_from(self.size.width).ok()?)?,
+            self.origin.y.checked_add(i32::try_from(self.size.height).ok()?)?,
+        ))
+    }
+
+    pub fn try_new(origin: GridCoord2, size: GridSize2) -> Option<Self> {
+        let rect = Self::new(origin, size);
+        rect.checked_max_exclusive()?;
+        Some(rect)
+    }
+
     pub fn max_exclusive(self) -> GridCoord2 {
-        GridCoord2::new(
-            self.origin
-                .x
-                .checked_add(usize_to_i32(self.size.width))
-                .expect("grid rect max x overflows i32"),
-            self.origin
-                .y
-                .checked_add(usize_to_i32(self.size.height))
-                .expect("grid rect max y overflows i32"),
-        )
+        self.checked_max_exclusive().expect("grid rect extent exceeds coordinate range")
+    }
+
+    pub fn try_iter(self) -> Option<GridRectIter> {
+        Some(GridRectIter {
+            rect: self,
+            max: self.checked_max_exclusive()?,
+            next: self.origin,
+            done: self.size.is_empty(),
+        })
     }
 
     pub fn iter(self) -> GridRectIter {
-        GridRectIter {
-            rect: self,
-            next: self.origin,
-            done: self.size.is_empty(),
-        }
+        self.try_iter().expect("grid rect extent exceeds coordinate range")
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct GridRectIter {
     rect: GridRect,
+    max: GridCoord2,
     next: GridCoord2,
     done: bool,
 }
@@ -250,7 +260,7 @@ impl Iterator for GridRectIter {
         }
 
         let current = self.next;
-        let max = self.rect.max_exclusive();
+        let max = self.max;
         self.next.x += 1;
 
         if self.next.x >= max.x {
@@ -435,10 +445,6 @@ pub fn affected_corners_for_logic_cell(cell: GridCoord2) -> [GridCoord2; 4] {
     AFFECTED_CORNER_OFFSETS.map(|offset| cell + offset)
 }
 
-fn usize_to_i32(value: usize) -> i32 {
-    i32::try_from(value).expect("grid coordinate dimension exceeds i32::MAX")
-}
-
 #[cfg(feature = "glam")]
 impl From<glam::IVec2> for GridCoord2 {
     fn from(value: glam::IVec2) -> Self {
@@ -527,6 +533,16 @@ mod tests {
             coord_from_row_major_index(5, size),
             Some(GridCoord2::new(2, 1))
         );
+    }
+
+    #[test]
+    fn checked_rect_rejects_invalid_extent() {
+        let origin = GridCoord2::new(i32::MAX, 0);
+        let size = GridSize2::new(1, 1);
+        assert_eq!(GridRect::try_new(origin, size), None);
+        assert!(GridRect::new(origin, size).try_iter().is_none());
+        let valid = GridRect::try_new(GridCoord2::new(i32::MAX - 1, 0), size).unwrap();
+        assert_eq!(valid.iter().count(), 1);
     }
 
     #[test]
