@@ -14,7 +14,7 @@ pub use field::{
     CombinedField, ConstantField, MappedField, RemappedField, ScalarField2D, ScalarFieldExt,
 };
 pub use noise::{
-    NoiseConfigError, NoiseField2D, NoiseFieldSettings, NoiseFillSettings, SeededGridGenerator,
+    NoiseConfigError, NoiseSampleError, NoiseField2D, NoiseFieldSettings, NoiseFillSettings, SeededGridGenerator,
     classify_threshold, fill_with_noise, try_fill_with_noise,
 };
 pub use pattern::test_pattern;
