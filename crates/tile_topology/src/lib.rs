@@ -425,6 +425,23 @@ impl<R: TileRule> DualGridResolver<R> {
         try_form_visual_region_with_rule(grid, region, &self.rule)
     }
 
+    /// Resolves each representable affected corner once, in row-major world order.
+    /// Call after all logic-cell edits have been applied.
+    pub fn resolve_logic_cells<G, I>(&self, grid: &G, cells: I) -> Vec<VisualTile>
+    where
+        G: GridSample2D + ?Sized,
+        G::Cell: Occupancy,
+        I: IntoIterator<Item = LogicCellCoord>,
+    {
+        affected_visual_corners_for_logic_cells(cells)
+            .into_iter()
+            .map(|coord| {
+                let corner = DualGridCorner::from_visual_coord(coord);
+                self.rule.visual_tile_for_mask(corner, dual_grid_mask_at(grid, coord))
+            })
+            .collect()
+    }
+
     /// Resolves representable dirty corners, preserving their original order.
     pub fn resolve_logic_cell_checked<G>(
         &self,
@@ -571,6 +588,20 @@ where
         let mask = dual_grid_mask_at(grid, visual_corner);
         rule.visual_tile_for_mask(corner, mask)
     })
+}
+
+/// Deduplicates representable dirty corners in row-major world order (y, then x).
+pub fn affected_visual_corners_for_logic_cells<I>(cells: I) -> Vec<VisualCornerCoord>
+where
+    I: IntoIterator<Item = LogicCellCoord>,
+{
+    let mut corners = std::collections::BTreeSet::new();
+    for cell in cells {
+        for corner in checked_affected_visual_corners_for_logic_cell(cell).into_iter().flatten() {
+            corners.insert((corner.y(), corner.x()));
+        }
+    }
+    corners.into_iter().map(|(y, x)| VisualCornerCoord::from_xy(x, y)).collect()
 }
 
 /// Returns exactly the four visual corners affected by one changed logic cell.
@@ -801,6 +832,26 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[test]
+    fn batched_updates_deduplicate_and_match_full_rebuild() {
+        let mut grid = DenseGrid2D::new(3, 2, false);
+        let resolver = DualGridResolver::default();
+        let mut visual = resolver.form_visual_tiles(&grid);
+        let a = LogicCellCoord::from_xy(0, 0);
+        let b = LogicCellCoord::from_xy(1, 0);
+        grid.set(a.coord(), true);
+        grid.set(b.coord(), true);
+        let updates = resolver.resolve_logic_cells(&grid, [b, a, b]);
+        assert_eq!(updates.len(), 6);
+        assert_eq!(updates, resolver.resolve_logic_cells(&grid, [a, b]));
+        for tile in updates {
+            assert!(visual.set(tile.visual_corner_coord().coord(), tile));
+        }
+        assert_eq!(visual, resolver.form_visual_tiles(&grid));
+        assert!(resolver.resolve_logic_cells(&grid, []).is_empty());
+        assert_eq!(affected_visual_corners_for_logic_cells([LogicCellCoord::from_xy(i32::MAX, i32::MAX)]), vec![VisualCornerCoord::from_xy(i32::MAX, i32::MAX)]);
     }
 
     #[test]
