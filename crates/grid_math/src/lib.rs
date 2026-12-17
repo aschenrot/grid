@@ -513,6 +513,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn exhaustive_index_round_trips() {
+        for w in 0..=16 {
+            for h in 0..=16 {
+                let size = GridSize2::new(w, h);
+                for (index, coord) in GridRect::from_size(size).iter().enumerate() {
+                    assert!(size.contains(coord));
+                    assert_eq!(row_major_index(coord, size), Some(index));
+                    assert_eq!(coord_from_row_major_index(index, size), Some(coord));
+                }
+                assert_eq!(coord_from_row_major_index(size.area(), size), None);
+                for x in -2..=18 {
+                    for y in -2..=18 {
+                        let coord = GridCoord2::new(x, y);
+                        assert_eq!(size.contains(coord), row_major_index(coord, size).is_some());
+                    }
+                }
+            }
+        }
+    }
+
+
+    #[test]
     fn checked_coordinate_arithmetic_rejects_overflow() {
         let max = GridCoord2::new(i32::MAX, 0);
         let min = GridCoord2::new(i32::MIN, 0);
