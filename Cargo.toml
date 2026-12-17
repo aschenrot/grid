@@ -1,5 +1,6 @@
 [workspace]
 resolver = "3"
+exclude = ["vendor/fastnoise-lite"]
 members = [
   "crates/grid_math",
   "crates/grid_storage",
@@ -7,6 +8,7 @@ members = [
   "crates/grid_generation",
   "crates/grid_prelude",
   "demos/cli_dual_grid_demo",
+  "xtask",
 ]
 
 default-members = [
@@ -22,7 +24,7 @@ version = "0.1.0"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
-fastnoise-lite = "1.1.1"
+fastnoise-lite = { path = "vendor/fastnoise-lite", version = "=1.1.1" }
 glam = "0.31.0"
 grid_generation = { path = "crates/grid_generation" }
 grid_math = { path = "crates/grid_math" }

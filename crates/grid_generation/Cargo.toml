@@ -1,4 +1,5 @@
 [package]
+publish = false
 name = "grid_generation"
 version.workspace = true
 edition.workspace = true
@@ -10,3 +11,14 @@ grid_math.workspace = true
 grid_storage.workspace = true
 rand.workspace = true
 tile_topology.workspace = true
+
+[[bench]]
+name = "workspace"
+harness = false
+
+[dev-dependencies]
+criterion = { version = "=0.8.2", features = ["html_reports"] }
+
+[[bench]]
+name = 'statistical'
+harness = false

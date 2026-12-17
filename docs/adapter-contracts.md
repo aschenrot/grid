@@ -14,9 +14,3 @@ Adapters must not recompute conflicting mask classification, clockwise rotations
 ## Presentation and host ownership
 
 A downstream renderer/engine may convert descriptors to asset keys, native meshes, scene objects, draw calls or alternative coordinate systems, but it owns those runtime resources, their lifecycle and any presentation thread. Grid does not ship a required window, renderer, UI toolkit, ECS, Godot, Bevy or Riesel API.
-
-## Legacy Godot migration
-
-The previous `godot_grid` package exposed a GDExtension library (`gdext_rust_init`), `GodotVisualTileResource`, `GodotGridTopologyMapper`, `GodotGridAdapter`, catalog/resolver data and Godot World Lab generation payload methods. Those are **removed**, not silently replaced. External callers should pin the last pre-cutover revision while implementing an independent adapter, or migrate to a platform-neutral presentation host. See [migration notes](migrations/godot-lab-cutover.md).
-
-There is no guarantee the old Godot World Lab or any third-party caller has migrated. New Riesel Grid Workbench node authoring/execution belongs to Riesel and its application, not Grid.

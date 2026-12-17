@@ -65,7 +65,6 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Result<CliAction, Strin
         [arg] if arg == "--help" || arg == "-h" => Ok(CliAction::Help),
         [arg] if arg == "--random-seed" => Ok(CliAction::Run(SeedSelection::Random)),
         [arg] if arg.starts_with("--seed=") => parse_seed_argument(&arg["--seed=".len()..]),
-        [seed] => parse_seed_value(seed).map(|seed| CliAction::Run(SeedSelection::Fixed(seed))),
         [flag, value] if flag == "--seed" || flag == "-s" => parse_seed_argument(value),
         _ => Err(format!("unsupported arguments: {}", args.join(" "))),
     }
@@ -86,8 +85,7 @@ fn parse_seed_value(value: &str) -> Result<u32, String> {
 }
 
 fn print_help() {
-    println!("Usage: cli_dual_grid_demo [SEED]");
-    println!("       cli_dual_grid_demo --seed <u32|random>");
+    println!("Usage: cli_dual_grid_demo [--seed <u32|random>]");
     println!("       cli_dual_grid_demo --random-seed");
 }
 
@@ -144,8 +142,8 @@ mod tests {
     }
 
     #[test]
-    fn accepts_positional_seed_for_backwards_compatibility() {
-        assert_eq!(parse(&["7"]), Ok(CliAction::Run(SeedSelection::Fixed(7))));
+    fn rejects_legacy_positional_seed() {
+        assert!(parse(&["7"]).is_err());
     }
 
     #[test]
@@ -166,6 +164,7 @@ mod tests {
 
     #[test]
     fn accepts_random_seed_flags() {
+        assert!(parse(&["random"]).is_err());
         assert_eq!(
             parse(&["--random-seed"]),
             Ok(CliAction::Run(SeedSelection::Random))

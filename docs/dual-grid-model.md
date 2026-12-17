@@ -21,7 +21,8 @@ top-left sampled logic cell:
 | 2 | southwest | `(cx - 1, cy)` |
 | 3 | southeast | `(cx, cy)` |
 
-Any sampled logic coordinate outside the logic grid is empty.
+Any missing or unrepresentable sampled logic coordinate is empty. Negative
+coordinates can be occupied in sparse and chunked storage.
 
 ## Corner Coordinates vs Block Origins
 
@@ -75,3 +76,23 @@ The exact mask-to-kind and mask-to-rotation mapping is covered by
 
 It does not contain a mesh id, transform, node path, scene handle, material,
 texture, or ECS component.
+
+## World regions and incremental updates
+
+A region specifies visual corners, not logic cells. For example, a region with
+origin (-32, 0) and size (32, 32) owns x in [-32, 0) and y in [0, 32).
+The adjacent region beginning at (0, 0) owns the boundary corner at x = 0.
+Both sample the same world storage, including cells outside their own regions.
+The finite full-grid helper still generates the extra outer row and column.
+
+After editing logic cells, call DualGridResolver::resolve_logic_cells with the
+changed coordinates. Shared corners are resolved once, in row-major order.
+The result includes empty tiles so consumers can clear previous visuals.
+
+## Custom classification
+
+TileRule may customize kind and clockwise rotation. All resolver paths rebuild
+the tile with the authoritative input corner and mask. Direct calls to a custom
+rule are not resolver-validated. Use checked incremental resolution at i32
+coordinate boundaries; unrepresentable affected corners are omitted by batched
+resolution and represented by None in the checked single-cell array.
