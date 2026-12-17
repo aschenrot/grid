@@ -62,3 +62,33 @@ where
         *cell = classify(coord, field.sample(coord));
     }
 }
+
+/// Failure of checked dense region generation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RegionSampleError<E> {
+    InvalidRegion,
+    Allocation,
+    Sample { coord: GridCoord2, source: E },
+}
+
+/// Generates a dense region using a fallible sampler. No partial grid is returned.
+/// Sampler and classifier side effects are not rolled back.
+pub fn try_generate_region_checked<T: Clone, E>(
+    region: grid_math::GridRect,
+    initial: T,
+    mut sample: impl FnMut(GridCoord2) -> Result<f32, E>,
+    mut classify: impl FnMut(GridCoord2, f32) -> T,
+) -> Result<DenseGrid2D<T>, RegionSampleError<E>> {
+    region.checked_max_exclusive().ok_or(RegionSampleError::InvalidRegion)?;
+    if !region.size.fits_i32_coords() || region.size.checked_area().is_none() {
+        return Err(RegionSampleError::InvalidRegion);
+    }
+    let mut grid = DenseGrid2D::try_filled(region.size, initial)
+        .ok_or(RegionSampleError::Allocation)?;
+    for (local, cell) in grid.iter_cells_mut() {
+        let coord = region.origin + local;
+        let value = sample(coord).map_err(|source| RegionSampleError::Sample { coord, source })?;
+        *cell = classify(coord, value);
+    }
+    Ok(grid)
+}
