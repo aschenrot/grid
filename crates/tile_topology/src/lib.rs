@@ -413,7 +413,11 @@ impl<R: TileRule> DualGridResolver<R> {
     }
 
     /// Resolves an explicit world-space rectangle of visual corners.
-    pub fn try_resolve_region<G>(&self, grid: &G, region: grid_math::GridRect) -> Option<DenseGrid2D<VisualTile>>
+    pub fn try_resolve_region<G>(
+        &self,
+        grid: &G,
+        region: grid_math::GridRect,
+    ) -> Option<DenseGrid2D<VisualTile>>
     where
         G: GridSample2D + ?Sized,
         G::Cell: Occupancy,
@@ -539,7 +543,10 @@ where
 /// Resolves a half-open world-space rectangle of visual corners.
 /// The returned grid is locally indexed; each tile retains its world corner.
 /// Samples outside the requested rectangle are not clipped.
-pub fn try_form_visual_region<G>(grid: &G, region: grid_math::GridRect) -> Option<DenseGrid2D<VisualTile>>
+pub fn try_form_visual_region<G>(
+    grid: &G,
+    region: grid_math::GridRect,
+) -> Option<DenseGrid2D<VisualTile>>
 where
     G: GridSample2D + ?Sized,
     G::Cell: Occupancy,
@@ -547,7 +554,11 @@ where
     try_form_visual_region_with_rule(grid, region, &StandardTileRule)
 }
 
-pub fn try_form_visual_region_with_rule<G, R>(grid: &G, region: grid_math::GridRect, rule: &R) -> Option<DenseGrid2D<VisualTile>>
+pub fn try_form_visual_region_with_rule<G, R>(
+    grid: &G,
+    region: grid_math::GridRect,
+    rule: &R,
+) -> Option<DenseGrid2D<VisualTile>>
 where
     G: GridSample2D + ?Sized,
     G::Cell: Occupancy,
@@ -752,16 +763,44 @@ mod tests {
         let mut grid = ChunkedGrid2D::new(GridSize2::new(2, 2));
         grid.set(GridCoord2::new(-1, 0), true, false);
         grid.set(GridCoord2::new(0, 0), true, false);
-        let whole = try_form_visual_region(&grid, GridRect::new(GridCoord2::new(-2, 0), GridSize2::new(4, 2))).unwrap();
+        let whole = try_form_visual_region(
+            &grid,
+            GridRect::new(GridCoord2::new(-2, 0), GridSize2::new(4, 2)),
+        )
+        .unwrap();
         for x in [-2, 0] {
-            let part = try_form_visual_region(&grid, GridRect::new(GridCoord2::new(x, 0), GridSize2::new(2, 2))).unwrap();
+            let part = try_form_visual_region(
+                &grid,
+                GridRect::new(GridCoord2::new(x, 0), GridSize2::new(2, 2)),
+            )
+            .unwrap();
             for (local, tile) in part.iter_cells() {
-                assert_eq!(whole.get(GridCoord2::new(x + 2 + local.x, local.y)), Some(tile));
-                assert_eq!(tile.visual_corner_coord().coord(), GridCoord2::new(x + local.x, local.y));
+                assert_eq!(
+                    whole.get(GridCoord2::new(x + 2 + local.x, local.y)),
+                    Some(tile)
+                );
+                assert_eq!(
+                    tile.visual_corner_coord().coord(),
+                    GridCoord2::new(x + local.x, local.y)
+                );
             }
         }
-        assert_eq!(whole.get(GridCoord2::new(2, 1)).unwrap().descriptor().mask().bits(), 0b0011);
-        assert!(try_form_visual_region(&grid, GridRect::new(GridCoord2::new(i32::MAX, 0), GridSize2::new(1, 1))).is_none());
+        assert_eq!(
+            whole
+                .get(GridCoord2::new(2, 1))
+                .unwrap()
+                .descriptor()
+                .mask()
+                .bits(),
+            0b0011
+        );
+        assert!(
+            try_form_visual_region(
+                &grid,
+                GridRect::new(GridCoord2::new(i32::MAX, 0), GridSize2::new(1, 1))
+            )
+            .is_none()
+        );
     }
 
     #[test]
