@@ -92,3 +92,96 @@ pub fn try_generate_region_checked<T: Clone, E>(
     }
     Ok(grid)
 }
+
+/// Checked streaming failures; successful earlier writes are retained.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckedRegionWriteError<S, W> {
+    InvalidRegion,
+    Sample { coord: GridCoord2, source: S },
+    Write { coord: GridCoord2, source: W },
+}
+
+/// Streams fallible samples without allocating a dense buffer.
+/// Stops at the first sampling or writing error; callback effects are not rolled back.
+pub fn try_write_region_checked<T, S, W>(
+    region: grid_math::GridRect,
+    mut sample: impl FnMut(GridCoord2) -> Result<f32, S>,
+    mut classify: impl FnMut(GridCoord2, f32) -> T,
+    mut write: impl FnMut(GridCoord2, T) -> Result<(), W>,
+) -> Result<(), CheckedRegionWriteError<S, W>> {
+    for coord in region.try_iter().ok_or(CheckedRegionWriteError::InvalidRegion)? {
+        let value = sample(coord).map_err(|source| CheckedRegionWriteError::Sample { coord, source })?;
+        write(coord, classify(coord, value)).map_err(|source| CheckedRegionWriteError::Write { coord, source })?;
+    }
+    Ok(())
+}
+
+impl<E: std::fmt::Display> std::fmt::Display for RegionWriteError<E> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidRegion => write!(f, "invalid region"),
+            Self::Write { coord, source } => write!(f, "write at {coord:?}: {source}"),
+        }
+    }
+}
+impl<E: std::error::Error + 'static> std::error::Error for RegionWriteError<E> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self { Self::Write { source, .. } => Some(source), _ => None }
+    }
+}
+impl<E: std::fmt::Display> std::fmt::Display for RegionSampleError<E> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidRegion => write!(f, "invalid region"),
+            Self::Allocation => write!(f, "dense region allocation failed"),
+            Self::Sample { coord, source } => write!(f, "sample at {coord:?}: {source}"),
+        }
+    }
+}
+impl<E: std::error::Error + 'static> std::error::Error for RegionSampleError<E> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self { Self::Sample { source, .. } => Some(source), _ => None }
+    }
+}
+impl<S: std::fmt::Display, W: std::fmt::Display> std::fmt::Display for CheckedRegionWriteError<S, W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidRegion => write!(f, "invalid region"),
+            Self::Sample { coord, source } => write!(f, "sample at {coord:?}: {source}"),
+            Self::Write { coord, source } => write!(f, "write at {coord:?}: {source}"),
+        }
+    }
+}
+impl<S: std::error::Error + 'static, W: std::error::Error + 'static> std::error::Error for CheckedRegionWriteError<S, W> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Sample { source, .. } => Some(source),
+            Self::Write { source, .. } => Some(source),
+            Self::InvalidRegion => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod checked_stream_tests {
+    use super::*;
+    use grid_math::{GridRect, GridSize2};
+    #[test]
+    fn sample_failure_stops_before_write() {
+        let region = GridRect::from_size(GridSize2::new(4, 1));
+        let mut written = Vec::new();
+        let result = try_write_region_checked(region, |p| if p.x == 2 { Err("sample") } else { Ok(1.0) },
+            |_, v| v, |p, _| { written.push(p); Ok::<_, ()>(()) });
+        assert_eq!(result, Err(CheckedRegionWriteError::Sample { coord: GridCoord2::new(2, 0), source: "sample" }));
+        assert_eq!(written, [GridCoord2::ZERO, GridCoord2::new(1, 0)]);
+    }
+    #[test]
+    fn writer_failure_stops_sampling() {
+        let region = GridRect::from_size(GridSize2::new(4, 1));
+        let mut sampled = Vec::new();
+        let result = try_write_region_checked(region, |p| { sampled.push(p); Ok::<_, ()>(1.0) },
+            |_, v| v, |p, _| if p.x == 1 { Err("write") } else { Ok(()) });
+        assert_eq!(result, Err(CheckedRegionWriteError::Write { coord: GridCoord2::new(1, 0), source: "write" }));
+        assert_eq!(sampled, [GridCoord2::ZERO, GridCoord2::new(1, 0)]);
+    }
+}
