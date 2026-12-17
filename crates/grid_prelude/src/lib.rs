@@ -1,3 +1,76 @@
-pub use grid_math::*;
-pub use grid_storage::*;
-pub use tile_topology::*;
+//! Explicit convenience facade for the engine-independent grid core.
+//!
+//! Existing exports are retained for source compatibility. New exports require
+//! an intentional API decision. Procedural generation remains a separate crate.
+//! The optional `glam` feature forwards to `grid_math/glam`.
+
+pub use grid_math::{
+    GridBox,
+    GridRect,
+    GridRectIter,
+    GridCoord2,
+    GridCoord3,
+    AFFECTED_CORNER_OFFSETS,
+    ALL_NEIGHBORS_2D,
+    DIAGONAL_NEIGHBORS_2D,
+    DUAL_GRID_CORNER_OFFSETS,
+    GridAxis,
+    GridDirection2,
+    GridDirection3,
+    ORTHOGONAL_NEIGHBORS_2D,
+    affected_corners_for_logic_cell,
+    logic_cells_for_corner,
+    coord_from_row_major_index,
+    row_major_index,
+    row_major_index_3d,
+    GridSize2,
+    GridSize3,
+};
+
+pub use grid_storage::{
+    ChunkMut,
+    ChunkedGrid2D,
+    DenseGrid2D,
+    DenseGrid3D,
+    SparseGrid2D,
+    SparseGrid3D,
+    GridBounds,
+    GridRead,
+    GridSample2D,
+    GridWrite,
+};
+
+pub use tile_topology::{
+    DualGridCorner,
+    LogicCellCoord,
+    VisualCornerCoord,
+    affected_visual_corners_for_logic_cell,
+    affected_visual_corners_for_logic_cells,
+    checked_affected_visual_corners_for_logic_cell,
+    checked_logic_cells_for_visual_corner,
+    logic_cells_for_visual_corner,
+    DualGridMask,
+    TileMask4,
+    dual_grid_mask_at,
+    dual_grid_mask_for_block_origin,
+    try_dual_grid_mask_for_block_origin,
+    CellType,
+    Occupancy,
+    DualGridResolver,
+    form_visual_tiles,
+    form_visual_tiles_with_rule,
+    try_form_visual_region,
+    try_form_visual_region_with_rule,
+    try_form_visual_tiles,
+    try_form_visual_tiles_with_rule,
+    StandardTileRule,
+    TileRule,
+    TileClass,
+    VisualTile,
+    VisualTileDescriptor,
+    VisualTileKind,
+    VisualTileRotation,
+    VisualTileVariant,
+    visual_tile_kind,
+    visual_tile_rotation,
+};
