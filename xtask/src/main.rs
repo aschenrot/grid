@@ -55,6 +55,10 @@ fn check() -> Result<(), String> {
             "--locked",
         ],
     )?;
+    run("cargo", &["test", "--workspace", "--no-default-features", "--locked"])?;
+    run("cargo", &["test", "--locked"])?;
+    run("cargo", &["doc", "--workspace", "--all-features", "--no-deps", "--locked"])?;
+    run("cargo", &["run", "--locked", "--package", "cli_dual_grid_demo", "--", "--seed", "42"])?;
     run("git", &["diff", "--check"])?;
     Ok(())
 }
