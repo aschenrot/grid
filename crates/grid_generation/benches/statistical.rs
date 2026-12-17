@@ -1,12 +1,12 @@
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use grid_generation::{
-    AutomataRule, NoiseField2D, NoiseFieldSettings, ScalarField2D, ScalarFieldExt,
+    AutomataRule, NoiseFillSettings, try_fill_with_noise, try_generate_noise_region, NoiseField2D, NoiseFieldSettings, ScalarField2D, ScalarFieldExt,
     cellular_automata_step_into, try_cellular_automata_step,
 };
-use grid_math::{GridCoord2, GridSize2, row_major_index};
+use grid_math::{GridCoord2, GridRect, GridSize2, row_major_index};
 use grid_storage::{ChunkedGrid2D, DenseGrid2D, SparseGrid2D};
 use std::hint::black_box;
-use tile_topology::{DualGridResolver, LogicCellCoord};
+use tile_topology::{CellType, DualGridResolver, LogicCellCoord};
 
 fn workloads(c: &mut Criterion) {
     let fast = std::env::var_os("GRID_BENCH_FAST").is_some();
@@ -118,6 +118,17 @@ fn workloads(c: &mut Criterion) {
                     black_box(mapped.sample(black_box(p)));
                 }
             })
+        });
+        let settings = NoiseFillSettings::new(0.1, 0.5, 42);
+        let mut destination = DenseGrid2D::new(side, side, CellType::Empty);
+        group.bench_function(BenchmarkId::new("noise-transactional-fill", side), |b| {
+            b.iter(|| {
+                try_fill_with_noise(black_box(&mut destination), black_box(settings)).unwrap();
+                black_box(&destination);
+            })
+        });
+        group.bench_function(BenchmarkId::new("noise-region-allocate", side), |b| {
+            b.iter(|| try_generate_noise_region(black_box(GridRect::from_size(size)), black_box(settings)).unwrap())
         });
         let mut output = DenseGrid2D::new(side, side, false);
         group.bench_function(BenchmarkId::new("automata-allocate", side), |b| {
