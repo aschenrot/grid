@@ -298,6 +298,30 @@ impl GridBox {
     pub const fn from_size(size: GridSize3) -> Self {
         Self::new(GridCoord3::ZERO, size)
     }
+
+    pub fn checked_max_exclusive(self) -> Option<GridCoord3> {
+        self.origin.checked_offset(
+            i32::try_from(self.size.width).ok()?,
+            i32::try_from(self.size.height).ok()?,
+            i32::try_from(self.size.depth).ok()?,
+        )
+    }
+
+    pub fn try_new(origin: GridCoord3, size: GridSize3) -> Option<Self> {
+        let bounds = Self::new(origin, size);
+        bounds.checked_max_exclusive()?;
+        Some(bounds)
+    }
+
+    pub fn contains(self, coord: GridCoord3) -> bool {
+        let within = |value: i32, origin: i32, extent: usize| {
+            usize::try_from(i64::from(value) - i64::from(origin))
+                .is_ok_and(|offset| offset < extent)
+        };
+        within(coord.x, self.origin.x, self.size.width)
+            && within(coord.y, self.origin.y, self.size.height)
+            && within(coord.z, self.origin.z, self.size.depth)
+    }
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
@@ -544,6 +568,16 @@ mod tests {
             coord_from_row_major_index(5, size),
             Some(GridCoord2::new(2, 1))
         );
+    }
+
+    #[test]
+    fn checked_box_rejects_invalid_extent() {
+        let size = GridSize3::new(1, 1, 1);
+        assert_eq!(GridBox::try_new(GridCoord3::new(0, 0, i32::MAX), size), None);
+        let origin = GridCoord3::new(i32::MIN, 0, 0);
+        let bounds = GridBox::try_new(origin, size).unwrap();
+        assert!(bounds.contains(origin));
+        assert!(!bounds.contains(GridCoord3::new(i32::MAX, 0, 0)));
     }
 
     #[test]
