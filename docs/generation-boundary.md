@@ -17,12 +17,12 @@
 
 Noise scale must be finite and positive; thresholds must be finite. Finite
 thresholds outside [0, 1] intentionally remain valid. Checked constructors and
-try_fill_with_noise return NoiseConfigError before mutation on invalid settings.
-Legacy infallible entry points panic for invalid configuration.
+try_fill_with_noise return NoiseConfigError before mutation on invalid settings or sampling failure.
+Legacy infallible entry points panic for invalid configuration or sampling failure.
 
 Noise retains the previous warped OpenSimplex2 FBm algorithm and f32 sampling.
 Large world coordinates can lose precision; finite settings alone do not
-guarantee finite intermediate arithmetic for extreme frequencies. Custom
+guarantee a valid sampling domain for extreme frequencies. Checked sampling rejects invalid transformed lattice coordinates and nonfinite results. Custom
 fields and transformations may return non-finite values. Deterministic output
 requires deterministic callbacks and stable inputs; cross-version and
 cross-platform bitwise reproducibility is not guaranteed.
