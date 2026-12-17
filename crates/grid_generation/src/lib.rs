@@ -13,7 +13,11 @@ pub struct NoiseFillSettings {
 
 impl NoiseFillSettings {
     pub fn validate(self) -> Result<(), NoiseConfigError> {
-        NoiseFieldSettings { scale: self.scale, seed: self.seed }.validate()?;
+        NoiseFieldSettings {
+            scale: self.scale,
+            seed: self.seed,
+        }
+        .validate()?;
         if !self.threshold.is_finite() {
             return Err(NoiseConfigError::NonFiniteThreshold);
         }
@@ -124,7 +128,11 @@ pub trait ScalarFieldExt: ScalarField2D + Sized {
         right: B,
         combine: M,
     ) -> CombinedField<Self, B, M> {
-        CombinedField { left: self, right, combine }
+        CombinedField {
+            left: self,
+            right,
+            combine,
+        }
     }
 
     fn remap<M: Fn(GridCoord2) -> Option<GridCoord2>>(
@@ -132,7 +140,11 @@ pub trait ScalarFieldExt: ScalarField2D + Sized {
         remap: M,
         fallback: f32,
     ) -> RemappedField<Self, M> {
-        RemappedField { source: self, remap, fallback }
+        RemappedField {
+            source: self,
+            remap,
+            fallback,
+        }
     }
 }
 
@@ -266,7 +278,10 @@ pub fn fill_with_noise(grid: &mut DenseGrid2D<CellType>, settings: NoiseFillSett
 }
 
 /// Validates configuration before mutating any cells.
-pub fn try_fill_with_noise(grid: &mut DenseGrid2D<CellType>, settings: NoiseFillSettings) -> Result<(), NoiseConfigError> {
+pub fn try_fill_with_noise(
+    grid: &mut DenseGrid2D<CellType>,
+    settings: NoiseFillSettings,
+) -> Result<(), NoiseConfigError> {
     settings.validate()?;
     let field = NoiseField2D::try_new(NoiseFieldSettings {
         scale: settings.scale,
@@ -335,7 +350,12 @@ impl AutomataRule {
         if (birth | survival) & !allowed != 0 {
             return None;
         }
-        Some(Self { neighborhood, boundary, birth, survival })
+        Some(Self {
+            neighborhood,
+            boundary,
+            birth,
+            survival,
+        })
     }
 
     /// Returns the next occupancy, or None for an impossible neighbor count.
@@ -355,12 +375,22 @@ where
 {
     use tile_topology::Occupancy;
     let occupied = grid.sample(coord).is_some_and(Occupancy::is_occupied);
-    let neighbors = rule.neighborhood.offsets().iter().filter(|offset| {
-        coord.checked_add(**offset)
-            .and_then(|neighbor| grid.sample(neighbor))
-            .map_or(rule.boundary == AutomataBoundary::Occupied, Occupancy::is_occupied)
-    }).count();
-    rule.next(occupied, neighbors).expect("valid neighborhood count")
+    let neighbors = rule
+        .neighborhood
+        .offsets()
+        .iter()
+        .filter(|offset| {
+            coord
+                .checked_add(**offset)
+                .and_then(|neighbor| grid.sample(neighbor))
+                .map_or(
+                    rule.boundary == AutomataBoundary::Occupied,
+                    Occupancy::is_occupied,
+                )
+        })
+        .count();
+    rule.next(occupied, neighbors)
+        .expect("valid neighborhood count")
 }
 
 /// Writes a synchronous step into an existing equally sized buffer.
@@ -394,13 +424,20 @@ where
     T: tile_topology::Occupancy,
     C: FnMut(bool) -> U,
 {
-    DenseGrid2D::try_from_fn(input.size(), |coord| classify(automata_cell(input, coord, rule)))
+    DenseGrid2D::try_from_fn(input.size(), |coord| {
+        classify(automata_cell(input, coord, rule))
+    })
 }
 
 pub fn cellular_automata_step(grid: &DenseGrid2D<CellType>) -> DenseGrid2D<CellType> {
     try_cellular_automata_step(grid, AutomataRule::CAVE, |occupied| {
-        if occupied { CellType::Wall } else { CellType::Empty }
-    }).expect("automata output allocation failed")
+        if occupied {
+            CellType::Wall
+        } else {
+            CellType::Empty
+        }
+    })
+    .expect("automata output allocation failed")
 }
 
 pub fn test_pattern(width: usize, height: usize) -> DenseGrid2D<CellType> {
@@ -436,12 +473,20 @@ mod tests {
             });
             let mut output = DenseGrid2D::new(3, 3, false);
             for rule in [AutomataRule::CAVE, AutomataRule::LIFE] {
-                assert!(cellular_automata_step_into(&input, &mut output, rule, |v| v));
-                assert_eq!(output, try_cellular_automata_step(&input, rule, |v| v).unwrap());
+                assert!(cellular_automata_step_into(
+                    &input,
+                    &mut output,
+                    rule,
+                    |v| v
+                ));
+                assert_eq!(
+                    output,
+                    try_cellular_automata_step(&input, rule, |v| v).unwrap()
+                );
             }
         }
     }
-    
+
     #[test]
     fn scalar_sampling_is_repeatable_and_bounded_on_normal_domains() {
         for seed in [0, 1, 42, u32::MAX] {
@@ -471,9 +516,15 @@ mod tests {
     fn invalid_noise_configuration_does_not_mutate_grid() {
         let mut grid = DenseGrid2D::new(2, 2, CellType::Wall);
         for scale in [0.0, -1.0, f32::NAN, f32::INFINITY] {
-            assert_eq!(try_fill_with_noise(&mut grid, NoiseFillSettings::new(scale, 0.5, 1)), Err(NoiseConfigError::InvalidScale));
+            assert_eq!(
+                try_fill_with_noise(&mut grid, NoiseFillSettings::new(scale, 0.5, 1)),
+                Err(NoiseConfigError::InvalidScale)
+            );
         }
-        assert_eq!(try_fill_with_noise(&mut grid, NoiseFillSettings::new(0.1, f32::NAN, 1)), Err(NoiseConfigError::NonFiniteThreshold));
+        assert_eq!(
+            try_fill_with_noise(&mut grid, NoiseFillSettings::new(0.1, f32::NAN, 1)),
+            Err(NoiseConfigError::NonFiniteThreshold)
+        );
         assert_eq!(grid.cells(), &[CellType::Wall; 4]);
         assert!(try_fill_with_noise(&mut grid, NoiseFillSettings::new(0.1, 2.0, 1)).is_ok());
         assert_eq!(grid.cells(), &[CellType::Empty; 4]);
@@ -491,9 +542,9 @@ mod tests {
         let mut chunked = ChunkedGrid2D::new(GridSize2::new(2, 2));
         try_write_region(&field, region, classify, |coord, value| {
             sparse.set(coord, value);
-            chunked.set(coord, value, 0).ok_or(())
-                .map(|_| ())
-        }).unwrap();
+            chunked.set(coord, value, 0).ok_or(()).map(|_| ())
+        })
+        .unwrap();
         for (local, value) in dense.iter_cells() {
             let world = region.origin + local;
             assert_eq!(sparse.get(world), Some(value));
@@ -506,14 +557,37 @@ mod tests {
         use grid_math::GridRect;
         let mut visited = Vec::new();
         let region = GridRect::new(GridCoord2::ZERO, GridSize2::new(3, 1));
-        let result = try_write_region(&ConstantField(1.0), region, |_, value| value, |coord, _| {
-            visited.push(coord);
-            if coord.x == 1 { Err("rejected") } else { Ok(()) }
-        });
-        assert_eq!(result, Err(RegionWriteError::Write { coord: GridCoord2::new(1, 0), source: "rejected" }));
+        let result = try_write_region(
+            &ConstantField(1.0),
+            region,
+            |_, value| value,
+            |coord, _| {
+                visited.push(coord);
+                if coord.x == 1 {
+                    Err("rejected")
+                } else {
+                    Ok(())
+                }
+            },
+        );
+        assert_eq!(
+            result,
+            Err(RegionWriteError::Write {
+                coord: GridCoord2::new(1, 0),
+                source: "rejected"
+            })
+        );
         assert_eq!(visited, vec![GridCoord2::ZERO, GridCoord2::new(1, 0)]);
         let invalid = GridRect::new(GridCoord2::new(i32::MAX, 0), GridSize2::new(1, 1));
-        assert_eq!(try_write_region(&ConstantField(0.0), invalid, |_, value| value, |_, _| -> Result<(), ()> { panic!("invalid region must not write") }), Err(RegionWriteError::InvalidRegion));
+        assert_eq!(
+            try_write_region(
+                &ConstantField(0.0),
+                invalid,
+                |_, value| value,
+                |_, _| -> Result<(), ()> { panic!("invalid region must not write") }
+            ),
+            Err(RegionWriteError::InvalidRegion)
+        );
     }
 
     #[test]
@@ -524,25 +598,69 @@ mod tests {
             a.set(GridCoord2::new(x, 2), true);
         }
         let original = a.clone();
-        assert!(cellular_automata_step_into(&a, &mut b, AutomataRule::LIFE, |v| v));
+        assert!(cellular_automata_step_into(
+            &a,
+            &mut b,
+            AutomataRule::LIFE,
+            |v| v
+        ));
         for (coord, value) in b.iter_cells() {
             assert_eq!(*value, coord.x == 2 && (1..=3).contains(&coord.y));
         }
-        assert!(cellular_automata_step_into(&b, &mut a, AutomataRule::LIFE, |v| v));
+        assert!(cellular_automata_step_into(
+            &b,
+            &mut a,
+            AutomataRule::LIFE,
+            |v| v
+        ));
         assert_eq!(a, original);
         let mut wrong = DenseGrid2D::new(1, 1, true);
-        assert!(!cellular_automata_step_into(&a, &mut wrong, AutomataRule::LIFE, |v| v));
+        assert!(!cellular_automata_step_into(
+            &a,
+            &mut wrong,
+            AutomataRule::LIFE,
+            |v| v
+        ));
         assert_eq!(wrong.cells(), &[true]);
     }
 
     #[test]
     fn automata_boundary_and_rule_validation() {
         let input = DenseGrid2D::new(1, 1, false);
-        assert_eq!(try_cellular_automata_step(&input, AutomataRule::CAVE, |v| v).unwrap().cells(), &[true]);
-        assert_eq!(try_cellular_automata_step(&input, AutomataRule::LIFE, |v| v).unwrap().cells(), &[false]);
-        assert!(AutomataRule::try_new(AutomataNeighborhood::VonNeumann, AutomataBoundary::Empty, 1 << 5, 0).is_none());
-        let rule = AutomataRule::try_new(AutomataNeighborhood::VonNeumann, AutomataBoundary::Occupied, 1 << 4, 0).unwrap();
-        assert_eq!(try_cellular_automata_step(&input, rule, |v| v).unwrap().cells(), &[true]);
+        assert_eq!(
+            try_cellular_automata_step(&input, AutomataRule::CAVE, |v| v)
+                .unwrap()
+                .cells(),
+            &[true]
+        );
+        assert_eq!(
+            try_cellular_automata_step(&input, AutomataRule::LIFE, |v| v)
+                .unwrap()
+                .cells(),
+            &[false]
+        );
+        assert!(
+            AutomataRule::try_new(
+                AutomataNeighborhood::VonNeumann,
+                AutomataBoundary::Empty,
+                1 << 5,
+                0
+            )
+            .is_none()
+        );
+        let rule = AutomataRule::try_new(
+            AutomataNeighborhood::VonNeumann,
+            AutomataBoundary::Occupied,
+            1 << 4,
+            0,
+        )
+        .unwrap();
+        assert_eq!(
+            try_cellular_automata_step(&input, rule, |v| v)
+                .unwrap()
+                .cells(),
+            &[true]
+        );
         assert_eq!(rule.next(false, 5), None);
         for count in 0..=8 {
             assert_eq!(AutomataRule::CAVE.next(false, count), Some(count >= 5));

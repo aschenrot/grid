@@ -140,7 +140,10 @@ impl GridSize2 {
     }
 
     pub fn contains(self, coord: GridCoord2) -> bool {
-        coord.x >= 0 && coord.y >= 0 && (coord.x as usize) < self.width && (coord.y as usize) < self.height
+        coord.x >= 0
+            && coord.y >= 0
+            && (coord.x as usize) < self.width
+            && (coord.y as usize) < self.height
     }
 }
 
@@ -187,7 +190,12 @@ impl GridSize3 {
     }
 
     pub fn contains(self, coord: GridCoord3) -> bool {
-        coord.x >= 0 && coord.y >= 0 && coord.z >= 0 && (coord.x as usize) < self.width && (coord.y as usize) < self.height && (coord.z as usize) < self.depth
+        coord.x >= 0
+            && coord.y >= 0
+            && coord.z >= 0
+            && (coord.x as usize) < self.width
+            && (coord.y as usize) < self.height
+            && (coord.z as usize) < self.depth
     }
 }
 
@@ -532,7 +540,6 @@ mod tests {
             }
         }
     }
-
 
     #[test]
     fn checked_coordinate_arithmetic_rejects_overflow() {

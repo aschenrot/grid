@@ -166,7 +166,10 @@ mod tests {
 
     #[test]
     fn accepts_random_seed_flags() {
-        assert_eq!(parse(&["random"]), Ok(CliAction::Run(SeedSelection::Random)));
+        assert_eq!(
+            parse(&["random"]),
+            Ok(CliAction::Run(SeedSelection::Random))
+        );
         assert_eq!(
             parse(&["--random-seed"]),
             Ok(CliAction::Run(SeedSelection::Random))

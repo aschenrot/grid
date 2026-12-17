@@ -398,7 +398,8 @@ impl<T> GridBounds for SparseGrid2D<T> {
     }
 
     fn max_exclusive(&self) -> GridCoord2 {
-        self.try_max_exclusive().expect("sparse bounds exceed coordinate range")
+        self.try_max_exclusive()
+            .expect("sparse bounds exceed coordinate range")
     }
 
     fn try_max_exclusive(&self) -> Option<GridCoord2> {
@@ -409,9 +410,10 @@ impl<T> GridBounds for SparseGrid2D<T> {
     }
 
     fn max_inclusive(&self) -> Option<GridCoord2> {
-        self.cells.keys().copied().reduce(|max, coord| {
-            GridCoord2::new(max.x.max(coord.x), max.y.max(coord.y))
-        })
+        self.cells
+            .keys()
+            .copied()
+            .reduce(|max, coord| GridCoord2::new(max.x.max(coord.x), max.y.max(coord.y)))
     }
 
     fn try_rect(&self) -> Option<GridRect> {
@@ -777,8 +779,14 @@ mod tests {
                         let chunk = chunks.chunk_coord_for(coord);
                         let local = chunks.local_coord_for(coord);
                         assert!(GridSize2::new(w, h).contains(local));
-                        assert_eq!(i64::from(chunk.x) * w as i64 + i64::from(local.x), i64::from(x));
-                        assert_eq!(i64::from(chunk.y) * h as i64 + i64::from(local.y), i64::from(y));
+                        assert_eq!(
+                            i64::from(chunk.x) * w as i64 + i64::from(local.x),
+                            i64::from(x)
+                        );
+                        assert_eq!(
+                            i64::from(chunk.y) * h as i64 + i64::from(local.y),
+                            i64::from(y)
+                        );
                         let value = x + 31 * y;
                         sparse.set(coord, value);
                         assert!(chunks.set(coord, value, 0).is_some());
@@ -790,7 +798,6 @@ mod tests {
             }
         }
     }
-
 
     #[test]
     fn dense_grid_rejects_negative_and_out_of_range_coords() {

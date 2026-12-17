@@ -714,11 +714,14 @@ mod tests {
                 for tile in resolver.resolve_logic_cells(&edited, [LogicCellCoord::new(coord)]) {
                     assert!(visual.set(tile.visual_corner_coord().coord(), tile));
                 }
-                assert_eq!(visual, resolver.form_visual_tiles(&edited), "bits={bits}, coord={coord:?}");
+                assert_eq!(
+                    visual,
+                    resolver.form_visual_tiles(&edited),
+                    "bits={bits}, coord={coord:?}"
+                );
             }
         }
     }
-
 
     const SINGLE_WALL_FIXTURE: &str =
         include_str!("../../../tests/fixtures/dual_grid_single_wall.txt");

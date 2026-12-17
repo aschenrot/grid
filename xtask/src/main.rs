@@ -55,10 +55,33 @@ fn check() -> Result<(), String> {
             "--locked",
         ],
     )?;
-    run("cargo", &["test", "--workspace", "--no-default-features", "--locked"])?;
+    run(
+        "cargo",
+        &["test", "--workspace", "--no-default-features", "--locked"],
+    )?;
     run("cargo", &["test", "--locked"])?;
-    run("cargo", &["doc", "--workspace", "--all-features", "--no-deps", "--locked"])?;
-    run("cargo", &["run", "--locked", "--package", "cli_dual_grid_demo", "--", "--seed", "42"])?;
+    run(
+        "cargo",
+        &[
+            "doc",
+            "--workspace",
+            "--all-features",
+            "--no-deps",
+            "--locked",
+        ],
+    )?;
+    run(
+        "cargo",
+        &[
+            "run",
+            "--locked",
+            "--package",
+            "cli_dual_grid_demo",
+            "--",
+            "--seed",
+            "42",
+        ],
+    )?;
     run("git", &["diff", "--check"])?;
     Ok(())
 }
@@ -75,7 +98,19 @@ fn execute() -> Result<(), String> {
             println!("All checks passed.");
         }
         [task] if task == "bench" => {
-            let output = run("cargo", &["bench", "--locked", "-p", "grid_generation", "--bench", "workspace", "--", "--measure"])?;
+            let output = run(
+                "cargo",
+                &[
+                    "bench",
+                    "--locked",
+                    "-p",
+                    "grid_generation",
+                    "--bench",
+                    "workspace",
+                    "--",
+                    "--measure",
+                ],
+            )?;
             print!("{}", String::from_utf8_lossy(&output));
         }
         [task] if task == "sync" => {
