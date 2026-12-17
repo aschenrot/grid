@@ -129,22 +129,38 @@ fn export_benchmarks() -> Result<(), String> {
     let export = root.join("target/benchmark-exports");
     std::fs::create_dir_all(&export).map_err(|e| e.to_string())?;
     let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos();
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_nanos();
     let destination = export.join(stamp.to_string());
     std::fs::create_dir(&destination).map_err(|e| e.to_string())?;
     let mut count = 0;
-    for (source, name) in paths.iter().zip(["legacy-full", "profiles", "legacy-relative"]) {
-        if !source.is_dir() { continue; }
+    for (source, name) in paths
+        .iter()
+        .zip(["legacy-full", "profiles", "legacy-relative"])
+    {
+        if !source.is_dir() {
+            continue;
+        }
         let archive = destination.join(format!("{name}.zip"));
         let status = Command::new("tar")
-            .arg("-a").arg("-c").arg("-f").arg(&archive)
-            .arg("-C").arg(source.parent().ok_or("Missing source parent")?)
+            .arg("-a")
+            .arg("-c")
+            .arg("-f")
+            .arg(&archive)
+            .arg("-C")
+            .arg(source.parent().ok_or("Missing source parent")?)
             .arg(source.file_name().ok_or("Missing source name")?)
-            .status().map_err(|e| format!("Archive creation requires tar with ZIP support: {e}"))?;
-        if !status.success() { return Err(format!("Archive failed: {status}")); }
+            .status()
+            .map_err(|e| format!("Archive creation requires tar with ZIP support: {e}"))?;
+        if !status.success() {
+            return Err(format!("Archive failed: {status}"));
+        }
         count += 1;
     }
-    if count == 0 { return Err("No benchmark measurements found".into()); }
+    if count == 0 {
+        return Err("No benchmark measurements found".into());
+    }
     println!("Exported {count} archives to {}", destination.display());
     Ok(())
 }
@@ -223,7 +239,13 @@ fn statistical_bench(args: &[String]) -> Result<(), String> {
     let pending = target.join("reference-v1.pending");
     if mode == "baseline" {
         std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
-        if marker.exists() || target.read_dir().map_err(|e| e.to_string())?.next().is_some() {
+        if marker.exists()
+            || target
+                .read_dir()
+                .map_err(|e| e.to_string())?
+                .next()
+                .is_some()
+        {
             return Err("Reference already exists. Archive the benchmark directory before creating a new reference.".into());
         }
         // Exclusive creation also rejects interrupted or concurrent baseline runs.
@@ -329,7 +351,10 @@ mod tests {
         assert_ne!(fast, benchmark_home(&root, "standard").unwrap());
         assert_ne!(fast, benchmark_home(&root, "full").unwrap());
         assert_ne!(fast, benchmark_home(&root, "baseline").unwrap());
-        assert_eq!(benchmark_home(&root, "baseline"), benchmark_home(&root, "compare"));
+        assert_eq!(
+            benchmark_home(&root, "baseline"),
+            benchmark_home(&root, "compare")
+        );
         assert!(benchmark_home(Path::new("relative"), "fast").is_err());
         assert!(benchmark_home(&root, "../escape").is_err());
     }
