@@ -581,16 +581,39 @@ impl<T> GridBounds for ChunkedGrid2D<T> {
 }
 
 impl<T: Clone> ChunkedGrid2D<T> {
-    pub fn ensure_chunk(&mut self, chunk_coord: GridCoord2, default: T) -> &mut DenseGrid2D<T> {
-        self.chunks
-            .entry(chunk_coord)
-            .or_insert_with(|| DenseGrid2D::filled(self.chunk_size, default))
+    /// Returns None if the complete chunk extent cannot fit in i32 coordinates.
+    /// Allocation failures are not handled by this method.
+    pub fn try_ensure_chunk(
+        &mut self,
+        chunk_coord: GridCoord2,
+        default: T,
+    ) -> Option<&mut DenseGrid2D<T>> {
+        let width = i64::from(usize_to_i32(self.chunk_size.width));
+        let height = i64::from(usize_to_i32(self.chunk_size.height));
+        let x = i64::from(chunk_coord.x) * width;
+        let y = i64::from(chunk_coord.y) * height;
+        i32::try_from(x).ok()?;
+        i32::try_from(y).ok()?;
+        i32::try_from(x + width).ok()?;
+        i32::try_from(y + height).ok()?;
+        Some(
+            self.chunks
+                .entry(chunk_coord)
+                .or_insert_with(|| DenseGrid2D::filled(self.chunk_size, default)),
+        )
     }
 
+    /// Panics if the complete chunk extent is not representable.
+    pub fn ensure_chunk(&mut self, chunk_coord: GridCoord2, default: T) -> &mut DenseGrid2D<T> {
+        self.try_ensure_chunk(chunk_coord, default)
+            .expect("chunk extent exceeds i32 coordinates")
+    }
+
+    /// Returns None without inserting a chunk if its extent is not representable.
     pub fn set(&mut self, coord: GridCoord2, value: T, default: T) -> Option<T> {
         let chunk_coord = self.chunk_coord_for(coord);
         let local_coord = self.local_coord_for(coord);
-        let chunk = self.ensure_chunk(chunk_coord, default);
+        let chunk = self.try_ensure_chunk(chunk_coord, default)?;
         let old = chunk.get(local_coord).cloned();
         chunk.set(local_coord, value);
         old
@@ -774,9 +797,12 @@ mod coordinate_limit_tests {
     }
 
     #[test]
-    fn chunk_bounds_reject_unrepresentable_extent() {
+    fn chunk_insertion_rejects_unrepresentable_extent() {
         let mut grid = ChunkedGrid2D::new(GridSize2::new(3, 3));
-        grid.ensure_chunk(GridCoord2::new(i32::MAX, 0), 0u8);
+        assert!(grid.try_ensure_chunk(GridCoord2::new(i32::MAX, 0), 0u8).is_none());
+        assert_eq!(grid.set(GridCoord2::new(i32::MIN, 0), 1, 0), None);
+        assert_eq!(grid.set(GridCoord2::new(i32::MAX, 0), 1, 0), None);
+        assert!(grid.is_empty());
         assert_eq!(grid.try_rect(), None);
     }
 
