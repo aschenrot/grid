@@ -1,4 +1,4 @@
-use crate::{ScalarField2D, fill_from_field};
+use crate::{ScalarField2D, RegionSampleError, try_generate_region_checked};
 use fastnoise_lite::{FastNoiseLite, FractalType, NoiseType};
 use grid_math::GridCoord2;
 use grid_storage::DenseGrid2D;
@@ -67,6 +67,9 @@ pub struct NoiseFieldSettings {
 pub enum NoiseConfigError {
     InvalidScale,
     NonFiniteThreshold,
+    InvalidRegion,
+    Allocation,
+    Sample { coord: GridCoord2, source: NoiseSampleError },
 }
 
 impl NoiseFieldSettings {
@@ -134,6 +137,7 @@ impl NoiseField2D {
             sy *= 2.0;
         }
         let value = (self.noise.get_noise_2d(x, y) + 1.0) / 2.0;
+        if !value.is_finite() { return Err(NoiseSampleError); }
         Ok((value * 1.3).clamp(0.0, 1.0))
     }
 }
@@ -157,20 +161,33 @@ pub fn fill_with_noise(grid: &mut DenseGrid2D<CellType>, settings: NoiseFillSett
     try_fill_with_noise(grid, settings).expect("invalid noise fill configuration");
 }
 
-/// Validates configuration before mutating any cells.
+/// Transactional fill: configuration, allocation and sampling failures leave the grid unchanged.
 pub fn try_fill_with_noise(
     grid: &mut DenseGrid2D<CellType>,
     settings: NoiseFillSettings,
 ) -> Result<(), NoiseConfigError> {
+    let replacement = try_generate_noise_region(grid_math::GridRect::from_size(grid.size()), settings)?;
+    *grid = replacement;
+    Ok(())
+}
+
+/// Generates a classified world-space noise region without returning partial results.
+pub fn try_generate_noise_region(
+    region: grid_math::GridRect,
+    settings: NoiseFillSettings,
+) -> Result<DenseGrid2D<CellType>, NoiseConfigError> {
     settings.validate()?;
     let field = NoiseField2D::try_new(NoiseFieldSettings {
         scale: settings.scale,
         seed: settings.seed,
     })?;
-    fill_from_field(grid, &field, |_, value| {
-        classify_threshold(value, settings.threshold)
-    });
-    Ok(())
+    try_generate_region_checked(region, CellType::Empty, |coord| field.try_sample(coord),
+        |_, value| classify_threshold(value, settings.threshold))
+        .map_err(|error| match error {
+            RegionSampleError::InvalidRegion => NoiseConfigError::InvalidRegion,
+            RegionSampleError::Allocation => NoiseConfigError::Allocation,
+            RegionSampleError::Sample { coord, source } => NoiseConfigError::Sample { coord, source },
+        })
 }
 
 #[cfg(test)]
