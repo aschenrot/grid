@@ -8,7 +8,7 @@
 - Product/lab-specific `grid_generation` exports: `LabChunkCoord`, `LabGenerationSettings`, `LabTerrainCell`, `LabDebugMarker`, `LabGeneratedChunk`, `LabFormationLayer`, `LabFormationBatch`, `CollisionMergeBox`, `generate_lab_chunk`, `generate_lab_topology_layers`, `build_owned_halo_formation_layer`, `build_owned_halo_formation_layers`, `merge_collision_cells`, and `LAYER_GROUND`, `LAYER_SOLID`, `LAYER_WATER`, `LAYER_CLIFF`.
 - The unused Godot dependency and its transitive lockfile packages.
 
-**Unchanged:** `grid_math`, `grid_storage`, `tile_topology`, `grid_prelude`, the CLI demo and the legacy neutral `grid_generation::{NoiseFillSettings, SeededGridGenerator, fill_with_noise, cellular_automata_step, test_pattern}` functions and semantics.
+**Unchanged at the original cutover (not a guarantee for subsequent revisions):** `grid_math`, `grid_storage`, `tile_topology`, `grid_prelude`, the CLI demo and the legacy neutral `grid_generation::{NoiseFillSettings, SeededGridGenerator, fill_with_noise, cellular_automata_step, test_pattern}` functions and semantics.
 
 ## Downstream migration
 
@@ -33,4 +33,4 @@ cargo run --locked -p cli_dual_grid_demo -- --seed 123
 cargo metadata --locked --no-deps
 ```
 
-Review that the active Cargo dependency graph contains no Godot package, and that no active neutral library source references removed `Lab*` symbols. An Actions job failing **before its first test step** is not Rust evidence; preserve the candidate unmerged until a genuinely reviewable test run is available or the delivery process formally handles that exception.
+Review that the active Cargo dependency graph contains no Godot package, and that no active neutral library source references removed `Lab*` symbols. Current validation is local-only. Run cargo xtask check on the exact candidate and review the [subsequent hardening migration](core-hardening.md).
