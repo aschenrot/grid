@@ -159,8 +159,8 @@ impl<T> GridBounds for ChunkedGrid2D<T> {
         }
         let min = GridCoord2::new(i32::try_from(min_x).ok()?, i32::try_from(min_y).ok()?);
         let max = GridCoord2::new(i32::try_from(max_x).ok()?, i32::try_from(max_y).ok()?);
-        let width = usize::try_from(max.x.checked_sub(min.x)?).ok()?;
-        let height = usize::try_from(max.y.checked_sub(min.y)?).ok()?;
+        let width = usize::try_from(i64::from(max.x) - i64::from(min.x)).ok()?;
+        let height = usize::try_from(i64::from(max.y) - i64::from(min.y)).ok()?;
 
         Some(GridRect::new(min, GridSize2::new(width, height)))
     }
