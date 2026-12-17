@@ -29,9 +29,7 @@ or recovering from an interrupted run. Never run benchmarks concurrently.
 
 Run cargo xtask bench export to create timestamped ZIP archives under
 target/benchmark-exports. This uses the local tar executable with ZIP
-support (Windows bsdtar). It includes existing target/criterion,
-target/grid-statistical and crates/grid_generation/target/grid-statistical
-directories when present. No existing measurements are moved or deleted.
+support (Windows bsdtar). It archives only target/grid-statistical. Historical directories are left untouched. No existing measurements are moved or deleted.
 Export after benchmarks finish. Filtered runs retain earlier results within
 their own profile; an index is not proof of the most recent run's coverage.
 
