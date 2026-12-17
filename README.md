@@ -30,9 +30,17 @@ let tile = visual
 assert_eq!(tile.descriptor().mask().bits(), 0b1000);
 ```
 
-## Commands
+## Local validation
+
+Validation runs locally only; this repository does not use GitHub Actions CI.
+Run from the workspace root with a Rust toolchain supporting edition 2024 and the locked dependencies. Install `rustfmt` and `clippy` if needed.
 
 ```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --all-features --locked
+cargo test --workspace --all-features --locked
+cargo test --workspace --all-features --release --locked
+cargo doc --workspace --all-features --no-deps --locked
 cargo test --locked
 cargo test --locked -p grid_generation
 cargo test --locked -p tile_topology
