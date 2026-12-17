@@ -1,8 +1,8 @@
 # Architecture
 
 This repository owns reusable grid math, storage, dual-grid topology, optional
-generation helpers, and engine adapters. The source of truth is the split crate
-workspace under `crates/`, plus adapter crates under `adapters/`.
+generation helpers. The source of truth is the split crate workspace under
+`crates/`. Engine adapters belong in downstream integrations.
 
 ## Crate Shape
 
