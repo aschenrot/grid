@@ -140,7 +140,7 @@ impl GridSize2 {
     }
 
     pub fn contains(self, coord: GridCoord2) -> bool {
-        row_major_index(coord, self).is_some()
+        coord.x >= 0 && coord.y >= 0 && (coord.x as usize) < self.width && (coord.y as usize) < self.height
     }
 }
 
@@ -163,6 +163,9 @@ impl GridSize3 {
     }
 
     pub const fn checked_volume(self) -> Option<usize> {
+        if self.is_empty() {
+            return Some(0);
+        }
         match self.width.checked_mul(self.height) {
             Some(area) => area.checked_mul(self.depth),
             None => None,
@@ -184,7 +187,7 @@ impl GridSize3 {
     }
 
     pub fn contains(self, coord: GridCoord3) -> bool {
-        row_major_index_3d(coord, self).is_some()
+        coord.x >= 0 && coord.y >= 0 && coord.z >= 0 && (coord.x as usize) < self.width && (coord.y as usize) < self.height && (coord.z as usize) < self.depth
     }
 }
 
@@ -650,5 +653,22 @@ mod tests {
         assert_eq!(GridSize3::new(usize::MAX, 2, 2).checked_volume(), None);
         let too_wide = usize::try_from(i32::MAX).unwrap() + 1;
         assert!(!GridSize2::new(too_wide, 1).fits_i32_coords());
+    }
+}
+
+#[cfg(test)]
+mod size_invariant_tests {
+    use super::*;
+    #[test]
+    fn containment_does_not_depend_on_index_capacity() {
+        let size = GridSize2::new(usize::MAX, 3);
+        let coord = GridCoord2::new(1, 2);
+        assert!(size.contains(coord));
+        assert_eq!(row_major_index(coord, size), None);
+        let size = GridSize3::new(usize::MAX, 3, 3);
+        let coord = GridCoord3::new(1, 2, 2);
+        assert!(size.contains(coord));
+        assert_eq!(row_major_index_3d(coord, size), None);
+        assert_eq!(GridSize3::new(usize::MAX, 2, 0).checked_volume(), Some(0));
     }
 }
