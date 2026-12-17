@@ -233,3 +233,25 @@ mod safety_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod transaction_tests {
+    use super::*;
+
+    #[test]
+    fn sampling_failure_leaves_existing_grid_unchanged() {
+        let mut grid = DenseGrid2D::new(2, 2, CellType::Wall);
+        let original = grid.clone();
+        let error = try_fill_with_noise(&mut grid, NoiseFillSettings::new(f32::MAX, 0.5, 42)).unwrap_err();
+        assert!(matches!(error, NoiseConfigError::Sample { .. }));
+        assert_eq!(grid, original);
+    }
+
+    #[test]
+    fn checked_region_matches_local_fill() {
+        let settings = NoiseFillSettings::new(0.1, 0.5, 42);
+        let mut grid = DenseGrid2D::new(8, 8, CellType::Empty);
+        try_fill_with_noise(&mut grid, settings).unwrap();
+        assert_eq!(grid, try_generate_noise_region(grid_math::GridRect::from_size(grid.size()), settings).unwrap());
+    }
+}
