@@ -63,3 +63,11 @@ grid_generation against unpatched registry 1.1.1 would lose the correction.
 Do not publish grid_generation until the patched dependency is available from
 an appropriate registry or the implementation is packaged internally with its
 license and provenance. Local Git workspace consumers retain the vendored patch.
+
+### Distribution guard and streaming errors
+
+The generation crate is marked `publish = false` until a distribution strategy preserves the patched noise implementation. Git and local workspace consumers remain supported. The vendored source retains its MIT license; workspace licensing does not replace that notice.
+
+`try_write_region_checked` accepts a fallible sampler and writer, reports the failing world coordinate and stops immediately. Earlier writes remain committed. Noise and region errors implement Display and Error (generic sources must implement Error for error chaining).
+
+The statistical benchmark suite now includes transactional fill and checked region allocation at every selected size. Fast has 12 cases and full has 75; older reference baselines lack these new workloads and must not be treated as complete comparisons.
