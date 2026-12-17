@@ -1,6 +1,6 @@
 use std::{
     env,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, ExitCode},
 };
 
@@ -104,6 +104,51 @@ fn quick_bench() -> Result<(), String> {
     Ok(())
 }
 
+fn benchmark_home(root: &Path, mode: &str) -> Result<PathBuf, String> {
+    if !root.is_absolute() {
+        return Err("Benchmark workspace path must be absolute".into());
+    }
+    let profile = match mode {
+        "fast" | "filter" => "fast",
+        "standard" => "standard",
+        "full" | "criterion" => "full",
+        "baseline" | "compare" | "reference" => "reference",
+        _ => return Err("Unknown benchmark profile".into()),
+    };
+    Ok(root.join("target").join("grid-statistical").join(profile))
+}
+
+fn export_benchmarks() -> Result<(), String> {
+    let root = env::current_dir().map_err(|e| e.to_string())?;
+    // Include legacy locations without moving or deleting any measurements.
+    let paths = [
+        root.join("target/criterion"),
+        root.join("target/grid-statistical"),
+        root.join("crates/grid_generation/target/grid-statistical"),
+    ];
+    let export = root.join("target/benchmark-exports");
+    std::fs::create_dir_all(&export).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_nanos();
+    let destination = export.join(stamp.to_string());
+    std::fs::create_dir(&destination).map_err(|e| e.to_string())?;
+    let mut count = 0;
+    for (source, name) in paths.iter().zip(["legacy-full", "profiles", "legacy-relative"]) {
+        if !source.is_dir() { continue; }
+        let archive = destination.join(format!("{name}.zip"));
+        let status = Command::new("tar")
+            .arg("-a").arg("-c").arg("-f").arg(&archive)
+            .arg("-C").arg(source.parent().ok_or("Missing source parent")?)
+            .arg(source.file_name().ok_or("Missing source name")?)
+            .status().map_err(|e| format!("Archive creation requires tar with ZIP support: {e}"))?;
+        if !status.success() { return Err(format!("Archive failed: {status}")); }
+        count += 1;
+    }
+    if count == 0 { return Err("No benchmark measurements found".into()); }
+    println!("Exported {count} archives to {}", destination.display());
+    Ok(())
+}
+
 // Keep reference measurements on a single, stable full-suite configuration.
 fn statistical_bench(args: &[String]) -> Result<(), String> {
     let (mode, filter) =
@@ -133,7 +178,8 @@ fn statistical_bench(args: &[String]) -> Result<(), String> {
         "--",
     ]);
     // Explicit target directory makes the baseline guard and Criterion agree.
-    let target = Path::new("target").join("grid-statistical");
+    let target = benchmark_home(&env::current_dir().map_err(|e| e.to_string())?, mode)?;
+    println!("Criterion output: {}", target.display());
     command.env("CRITERION_HOME", &target);
     match mode {
         "fast" | "filter" => {
@@ -177,7 +223,7 @@ fn statistical_bench(args: &[String]) -> Result<(), String> {
     let pending = target.join("reference-v1.pending");
     if mode == "baseline" {
         std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
-        if marker.exists() {
+        if marker.exists() || target.read_dir().map_err(|e| e.to_string())?.next().is_some() {
             return Err("Reference already exists. Archive the benchmark directory before creating a new reference.".into());
         }
         // Exclusive creation also rejects interrupted or concurrent baseline runs.
@@ -229,6 +275,7 @@ fn execute() -> Result<(), String> {
         [task, mode] if task == "bench" && mode == "quick" => {
             quick_bench()?;
         }
+        [task, mode] if task == "bench" && mode == "export" => export_benchmarks()?,
         [task, rest @ ..] if task == "bench" => statistical_bench(rest)?,
         [task] if task == "sync" => {
             if dirty()? {
@@ -251,7 +298,7 @@ fn execute() -> Result<(), String> {
         }
         _ => {
             return Err(
-                "Usage: cargo xtask <check|sync|bench [quick|fast|standard|full|filter|baseline|compare]>".into(),
+                "Usage: cargo xtask <check|sync|bench [quick|fast|standard|full|filter|baseline|compare|export]>".into(),
             );
         }
     }
@@ -265,5 +312,25 @@ fn main() -> ExitCode {
             eprintln!("{error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn benchmark_paths_are_absolute_and_isolated() {
+        let root = env::current_dir().unwrap();
+        let fast = benchmark_home(&root, "fast").unwrap();
+        assert!(fast.is_absolute());
+        assert_eq!(fast, root.join("target/grid-statistical/fast"));
+        assert_eq!(fast, benchmark_home(&root, "filter").unwrap());
+        assert_ne!(fast, benchmark_home(&root, "standard").unwrap());
+        assert_ne!(fast, benchmark_home(&root, "full").unwrap());
+        assert_ne!(fast, benchmark_home(&root, "baseline").unwrap());
+        assert_eq!(benchmark_home(&root, "baseline"), benchmark_home(&root, "compare"));
+        assert!(benchmark_home(Path::new("relative"), "fast").is_err());
+        assert!(benchmark_home(&root, "../escape").is_err());
     }
 }
