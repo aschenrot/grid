@@ -7,7 +7,7 @@ generation helpers. The source of truth is the split crate workspace under
 ## Crate Shape
 
 - `grid_math` owns coordinates, sizes, bounds, directions, neighbor offsets,
-  row-major index helpers, and dual-grid coordinate helpers.
+  and row-major index helpers. Semantic dual-grid coordinates belong to topology.
 - `grid_storage` owns dense, sparse and chunked storage and common grid access traits. It depends
   only on `grid_math`.
 - `tile_topology` owns occupancy, dual-grid mask formation, visual tile
@@ -84,9 +84,9 @@ outside the i32 domain are empty. A provider implementing GridRead cannot also
 supply a conflicting GridSample2D implementation.
 
 `try_form_visual_region` accepts a half-open rectangle of world visual corners.
-The returned dense grid uses local indices; standard-rule tiles retain world
-coordinates. Custom TileRule implementations must preserve the supplied corner
-and mask for consistent placement and occupancy. Sampling is not clipped to the
+The returned dense grid uses local indices; tiles retain world coordinates.
+Resolvers enforce the supplied corner and occupancy mask and retain only the
+custom TileRule's kind and rotation. Sampling is not clipped to the
 output rectangle. Adjacent regions can therefore partition corner ownership
 without seams when they sample the same stable world state.
 
@@ -100,3 +100,12 @@ Checked coordinate and extent APIs return None on unrepresentable values.
 Dense fallible constructors also handle cell-buffer reservation failures.
 Chunk mutation uses ChunkMut, which exposes cells without allowing replacement
 of the underlying grid dimensions. Legacy infallible APIs can panic.
+
+## Implementation boundaries
+
+Private modules separate coordinates, bounds, indexing, storage backends,
+occupancy, tile rules, resolution, scalar fields, noise, regions and automata.
+Public crate-root re-exports remain the supported import paths. Wide half-open
+world bounds can span up to u32::MAX units per axis when both endpoints fit i32;
+dense output remains constrained by local index and allocation limits. Fallible
+allocation is not an application memory budget.
