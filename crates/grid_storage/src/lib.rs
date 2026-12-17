@@ -22,6 +22,23 @@ pub trait GridRead {
     }
 }
 
+/// Samples cells in the coordinate space of a storage provider.
+/// Missing cells return None; no finite extent is required.
+pub trait GridSample2D {
+    type Cell;
+
+    fn sample(&self, coord: GridCoord2) -> Option<&Self::Cell>;
+}
+
+/// Every finite grid can also be sampled in its zero-origin coordinate space.
+impl<G: GridRead + ?Sized> GridSample2D for G {
+    type Cell = G::Cell;
+
+    fn sample(&self, coord: GridCoord2) -> Option<&Self::Cell> {
+        self.get(coord)
+    }
+}
+
 /// Write access for finite, zero-origin, rectangular 2D grids.
 pub trait GridWrite: GridRead {
     fn get_mut(&mut self, coord: GridCoord2) -> Option<&mut Self::Cell>;
@@ -355,6 +372,14 @@ impl<T> SparseGrid2D<T> {
     }
 }
 
+impl<T> GridSample2D for SparseGrid2D<T> {
+    type Cell = T;
+
+    fn sample(&self, coord: GridCoord2) -> Option<&T> {
+        self.get(coord)
+    }
+}
+
 impl<T> GridBounds for SparseGrid2D<T> {
     fn min(&self) -> GridCoord2 {
         let mut iter = self.cells.keys();
@@ -551,6 +576,14 @@ impl<T> ChunkedGrid2D<T> {
                 )
             })
         })
+    }
+}
+
+impl<T> GridSample2D for ChunkedGrid2D<T> {
+    type Cell = T;
+
+    fn sample(&self, coord: GridCoord2) -> Option<&T> {
+        self.get(coord)
     }
 }
 
