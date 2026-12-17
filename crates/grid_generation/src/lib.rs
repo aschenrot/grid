@@ -190,6 +190,37 @@ where
     })
 }
 
+/// Failure of streaming generation. Earlier successful writes are retained.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RegionWriteError<E> {
+    InvalidRegion,
+    Write { coord: GridCoord2, source: E },
+}
+
+/// Streams classified world samples into a caller-provided storage writer.
+///
+/// The writer receives world coordinates in row-major order. Invalid regions
+/// are rejected before sampling or writing. A writer error stops immediately;
+/// this operation is not transactional.
+pub fn try_write_region<T, F, C, W, E>(
+    field: &F,
+    region: grid_math::GridRect,
+    mut classify: C,
+    mut write: W,
+) -> Result<(), RegionWriteError<E>>
+where
+    F: ScalarField2D + ?Sized,
+    C: FnMut(GridCoord2, f32) -> T,
+    W: FnMut(GridCoord2, T) -> Result<(), E>,
+{
+    let coords = region.try_iter().ok_or(RegionWriteError::InvalidRegion)?;
+    for coord in coords {
+        let value = classify(coord, field.sample(coord));
+        write(coord, value).map_err(|source| RegionWriteError::Write { coord, source })?;
+    }
+    Ok(())
+}
+
 /// Fills an existing dense buffer from a field in local coordinates.
 pub fn fill_from_field<T, F, C>(grid: &mut DenseGrid2D<T>, field: &F, mut classify: C)
 where
@@ -364,6 +395,43 @@ mod tests {
 
     fn snapshot(grid: &DenseGrid2D<CellType>) -> Vec<CellType> {
         grid.cells().to_vec()
+    }
+
+    #[test]
+    fn streaming_generation_matches_dense_sparse_and_chunked_storage() {
+        use grid_math::GridRect;
+        use grid_storage::{ChunkedGrid2D, SparseGrid2D};
+        let field = ConstantField(0.5);
+        let region = GridRect::new(GridCoord2::new(-2, -1), GridSize2::new(4, 3));
+        let classify = |coord: GridCoord2, _: f32| coord.x + coord.y;
+        let dense = try_generate_region(&field, region, classify).unwrap();
+        let mut sparse = SparseGrid2D::new();
+        let mut chunked = ChunkedGrid2D::new(GridSize2::new(2, 2));
+        try_write_region(&field, region, classify, |coord, value| {
+            sparse.set(coord, value);
+            chunked.set(coord, value, 0).ok_or(())
+                .map(|_| ())
+        }).unwrap();
+        for (local, value) in dense.iter_cells() {
+            let world = region.origin + local;
+            assert_eq!(sparse.get(world), Some(value));
+            assert_eq!(chunked.get(world), Some(value));
+        }
+    }
+
+    #[test]
+    fn streaming_generation_stops_on_writer_failure() {
+        use grid_math::GridRect;
+        let mut visited = Vec::new();
+        let region = GridRect::new(GridCoord2::ZERO, GridSize2::new(3, 1));
+        let result = try_write_region(&ConstantField(1.0), region, |_, value| value, |coord, _| {
+            visited.push(coord);
+            if coord.x == 1 { Err("rejected") } else { Ok(()) }
+        });
+        assert_eq!(result, Err(RegionWriteError::Write { coord: GridCoord2::new(1, 0), source: "rejected" }));
+        assert_eq!(visited, vec![GridCoord2::ZERO, GridCoord2::new(1, 0)]);
+        let invalid = GridRect::new(GridCoord2::new(i32::MAX, 0), GridSize2::new(1, 1));
+        assert_eq!(try_write_region(&ConstantField(0.0), invalid, |_, value| value, |_, _| -> Result<(), ()> { panic!("invalid region must not write") }), Err(RegionWriteError::InvalidRegion));
     }
 
     #[test]
