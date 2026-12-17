@@ -617,7 +617,10 @@ mod tests {
     #[test]
     fn checked_rotation_rejects_non_quarter_turns() {
         assert_eq!(VisualTileRotation::try_new(47), None);
-        assert_eq!(VisualTileRotation::try_new(450), Some(VisualTileRotation::DEG_90));
+        assert_eq!(
+            VisualTileRotation::try_new(450),
+            Some(VisualTileRotation::DEG_90)
+        );
     }
 
     #[test]

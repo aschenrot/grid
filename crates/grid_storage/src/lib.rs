@@ -365,8 +365,16 @@ impl<T> GridBounds for SparseGrid2D<T> {
 
         let min = self.min();
         let max = GridCoord2::new(
-            self.cells.keys().map(|coord| coord.x).max()?.checked_add(1)?,
-            self.cells.keys().map(|coord| coord.y).max()?.checked_add(1)?,
+            self.cells
+                .keys()
+                .map(|coord| coord.x)
+                .max()?
+                .checked_add(1)?,
+            self.cells
+                .keys()
+                .map(|coord| coord.y)
+                .max()?
+                .checked_add(1)?,
         );
         let width = usize::try_from(max.x.checked_sub(min.x)?).ok()?;
         let height = usize::try_from(max.y.checked_sub(min.y)?).ok()?;
@@ -799,7 +807,10 @@ mod coordinate_limit_tests {
     #[test]
     fn chunk_insertion_rejects_unrepresentable_extent() {
         let mut grid = ChunkedGrid2D::new(GridSize2::new(3, 3));
-        assert!(grid.try_ensure_chunk(GridCoord2::new(i32::MAX, 0), 0u8).is_none());
+        assert!(
+            grid.try_ensure_chunk(GridCoord2::new(i32::MAX, 0), 0u8)
+                .is_none()
+        );
         assert_eq!(grid.set(GridCoord2::new(i32::MIN, 0), 1, 0), None);
         assert_eq!(grid.set(GridCoord2::new(i32::MAX, 0), 1, 0), None);
         assert!(grid.is_empty());
