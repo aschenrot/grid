@@ -211,28 +211,134 @@ pub fn fill_with_noise(grid: &mut DenseGrid2D<CellType>, settings: NoiseFillSett
     });
 }
 
-pub fn cellular_automata_step(grid: &DenseGrid2D<CellType>) -> DenseGrid2D<CellType> {
-    DenseGrid2D::from_fn(grid.size(), |coord| {
-        let wall_neighbors = ALL_NEIGHBORS_2D
-            .iter()
-            .map(|offset| coord + *offset)
-            .filter(|neighbor| {
-                grid.get(*neighbor)
-                    .is_none_or(tile_topology::Occupancy::is_occupied)
-            })
-            .count();
+/// Neighborhood used by a binary cellular automaton.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum AutomataNeighborhood {
+    Moore,
+    VonNeumann,
+}
 
-        if wall_neighbors >= 5 {
-            CellType::Wall
-        } else {
-            CellType::Empty
+impl AutomataNeighborhood {
+    fn offsets(self) -> &'static [GridCoord2] {
+        match self {
+            Self::Moore => &ALL_NEIGHBORS_2D,
+            Self::VonNeumann => &grid_math::ORTHOGONAL_NEIGHBORS_2D,
         }
-    })
+    }
+}
+
+/// Occupancy of missing or unrepresentable neighbors.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum AutomataBoundary {
+    Empty,
+    Occupied,
+}
+
+/// Birth and survival bitsets: bit n enables a transition with n occupied neighbors.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub struct AutomataRule {
+    neighborhood: AutomataNeighborhood,
+    boundary: AutomataBoundary,
+    birth: u16,
+    survival: u16,
+}
+
+impl AutomataRule {
+    pub const CAVE: Self = Self {
+        neighborhood: AutomataNeighborhood::Moore,
+        boundary: AutomataBoundary::Occupied,
+        birth: 0b111100000,
+        survival: 0b111100000,
+    };
+
+    pub const LIFE: Self = Self {
+        neighborhood: AutomataNeighborhood::Moore,
+        boundary: AutomataBoundary::Empty,
+        birth: 1 << 3,
+        survival: (1 << 2) | (1 << 3),
+    };
+
+    pub fn try_new(
+        neighborhood: AutomataNeighborhood,
+        boundary: AutomataBoundary,
+        birth: u16,
+        survival: u16,
+    ) -> Option<Self> {
+        let allowed = (1u16 << (neighborhood.offsets().len() + 1)) - 1;
+        if (birth | survival) & !allowed != 0 {
+            return None;
+        }
+        Some(Self { neighborhood, boundary, birth, survival })
+    }
+
+    /// Returns the next occupancy, or None for an impossible neighbor count.
+    pub fn next(self, occupied: bool, neighbors: usize) -> Option<bool> {
+        if neighbors > self.neighborhood.offsets().len() {
+            return None;
+        }
+        let mask = if occupied { self.survival } else { self.birth };
+        Some(mask & (1 << neighbors) != 0)
+    }
+}
+
+fn automata_cell<G>(grid: &G, coord: GridCoord2, rule: AutomataRule) -> bool
+where
+    G: grid_storage::GridSample2D + ?Sized,
+    G::Cell: tile_topology::Occupancy,
+{
+    use tile_topology::Occupancy;
+    let occupied = grid.sample(coord).is_some_and(Occupancy::is_occupied);
+    let neighbors = rule.neighborhood.offsets().iter().filter(|offset| {
+        coord.checked_add(**offset)
+            .and_then(|neighbor| grid.sample(neighbor))
+            .map_or(rule.boundary == AutomataBoundary::Occupied, Occupancy::is_occupied)
+    }).count();
+    rule.next(occupied, neighbors).expect("valid neighborhood count")
+}
+
+/// Writes a synchronous step into an existing equally sized buffer.
+/// Returns false without modifying output if dimensions differ.
+pub fn cellular_automata_step_into<T, U, C>(
+    input: &DenseGrid2D<T>,
+    output: &mut DenseGrid2D<U>,
+    rule: AutomataRule,
+    mut classify: C,
+) -> bool
+where
+    T: tile_topology::Occupancy,
+    C: FnMut(bool) -> U,
+{
+    if input.size() != output.size() {
+        return false;
+    }
+    for (coord, cell) in output.iter_cells_mut() {
+        *cell = classify(automata_cell(input, coord, rule));
+    }
+    true
+}
+
+/// Allocates an output buffer for a configurable binary automata step.
+pub fn try_cellular_automata_step<T, U, C>(
+    input: &DenseGrid2D<T>,
+    rule: AutomataRule,
+    mut classify: C,
+) -> Option<DenseGrid2D<U>>
+where
+    T: tile_topology::Occupancy,
+    C: FnMut(bool) -> U,
+{
+    DenseGrid2D::try_from_fn(input.size(), |coord| classify(automata_cell(input, coord, rule)))
+}
+
+pub fn cellular_automata_step(grid: &DenseGrid2D<CellType>) -> DenseGrid2D<CellType> {
+    try_cellular_automata_step(grid, AutomataRule::CAVE, |occupied| {
+        if occupied { CellType::Wall } else { CellType::Empty }
+    }).expect("automata output allocation failed")
 }
 
 pub fn test_pattern(width: usize, height: usize) -> DenseGrid2D<CellType> {
     DenseGrid2D::from_fn(GridSize2::new(width, height), |coord| {
-        if is_border(coord, width, height) || (coord.x + coord.y) % 5 == 0 {
+        if is_border(coord, width, height) || (i64::from(coord.x) + i64::from(coord.y)) % 5 == 0 {
             CellType::Wall
         } else {
             CellType::Empty
@@ -258,6 +364,40 @@ mod tests {
 
     fn snapshot(grid: &DenseGrid2D<CellType>) -> Vec<CellType> {
         grid.cells().to_vec()
+    }
+
+    #[test]
+    fn automata_life_blinker_reuses_buffers() {
+        let mut a = DenseGrid2D::new(5, 5, false);
+        let mut b = DenseGrid2D::new(5, 5, false);
+        for x in 1..=3 {
+            a.set(GridCoord2::new(x, 2), true);
+        }
+        let original = a.clone();
+        assert!(cellular_automata_step_into(&a, &mut b, AutomataRule::LIFE, |v| v));
+        for (coord, value) in b.iter_cells() {
+            assert_eq!(*value, coord.x == 2 && (1..=3).contains(&coord.y));
+        }
+        assert!(cellular_automata_step_into(&b, &mut a, AutomataRule::LIFE, |v| v));
+        assert_eq!(a, original);
+        let mut wrong = DenseGrid2D::new(1, 1, true);
+        assert!(!cellular_automata_step_into(&a, &mut wrong, AutomataRule::LIFE, |v| v));
+        assert_eq!(wrong.cells(), &[true]);
+    }
+
+    #[test]
+    fn automata_boundary_and_rule_validation() {
+        let input = DenseGrid2D::new(1, 1, false);
+        assert_eq!(try_cellular_automata_step(&input, AutomataRule::CAVE, |v| v).unwrap().cells(), &[true]);
+        assert_eq!(try_cellular_automata_step(&input, AutomataRule::LIFE, |v| v).unwrap().cells(), &[false]);
+        assert!(AutomataRule::try_new(AutomataNeighborhood::VonNeumann, AutomataBoundary::Empty, 1 << 5, 0).is_none());
+        let rule = AutomataRule::try_new(AutomataNeighborhood::VonNeumann, AutomataBoundary::Occupied, 1 << 4, 0).unwrap();
+        assert_eq!(try_cellular_automata_step(&input, rule, |v| v).unwrap().cells(), &[true]);
+        assert_eq!(rule.next(false, 5), None);
+        for count in 0..=8 {
+            assert_eq!(AutomataRule::CAVE.next(false, count), Some(count >= 5));
+            assert_eq!(AutomataRule::CAVE.next(true, count), Some(count >= 5));
+        }
     }
 
     #[test]
