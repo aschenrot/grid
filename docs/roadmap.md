@@ -25,15 +25,14 @@ candidate. The following describes implementation status, not test certification
 | 4 — Procedural generation | Scalar composition, checked regions, streaming and configurable CA implemented |
 | 5 — Production readiness | Module separation, regression coverage, benchmarks and documentation implemented; release gates outstanding |
 
-## Release gates
+## Remaining local checks
 
-- Validate the exact candidate locally with cargo xtask check and locked metadata.
-- Review downstream migration and compile actual consumers.
-- Resolve root license texts and copyright ownership; review transitive licenses.
-- Establish minimum supported Rust version and verify dependency resolution.
-- Verify noise compatibility against independent historical fixtures and measure performance.
-- Resolve patched FastNoiseLite distribution before registry publication; generation is publish = false.
-- Verify benchmark reference completeness and archive integrity.
+- Run exact-head local validation with cargo xtask check.
+- Compile actual downstream consumers when integrating.
+- Measure noise performance when relevant; retain existing benchmark references.
+
+Registry publication, release packaging and formal distribution audits are not
+current private-workspace goals. Preserve the vendored MIT notice.
 
 No CI is required. Source inspection is not compilation or runtime evidence.
 Issue #2 is not fully implemented: protected-write CA, continuous transforms
