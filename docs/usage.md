@@ -19,7 +19,46 @@ let mut grid = DenseGrid2D::new(16, 16, CellType::Empty);
 fill_with_noise(&mut grid, NoiseFillSettings::new(0.1, 0.8, 42));
 ```
 
-This existing helper combines scalar sampling and thresholding; it does **not** expose a scalar output or editable node API. [Grid #2](https://github.com/aschenrot/grid/issues/2) separately specifies sampled scalar noise, explicit thresholding and configurable cellular automata.
+The compatibility helper panics on invalid configuration or sampling failure.
+Prefer checked generation for user-controlled settings:
+
+```rust
+use grid_generation::{NoiseFillSettings, try_fill_with_noise, try_generate_noise_region};
+use grid_prelude::*;
+
+fn generate() -> Result<(), grid_generation::NoiseConfigError> {
+    let settings = NoiseFillSettings::new(0.1, 0.8, 42);
+    let mut grid = DenseGrid2D::new(16, 16, CellType::Empty);
+    try_fill_with_noise(&mut grid, settings)?;
+    let region = GridRect::new(GridCoord2::new(-16, 0), GridSize2::new(16, 16));
+    let _world = try_generate_noise_region(region, settings)?;
+    Ok(())
+}
+```
+
+For direct world-space streaming:
+
+```rust
+use grid_generation::{NoiseField2D, NoiseFieldSettings, NoiseSampleError,
+    CheckedRegionWriteError, try_write_region_checked};
+use grid_prelude::*;
+use std::convert::Infallible;
+
+fn stream() -> Result<(), CheckedRegionWriteError<NoiseSampleError, Infallible>> {
+    let field = NoiseField2D::new(NoiseFieldSettings { scale: 0.1, seed: 42 });
+    let region = GridRect::new(GridCoord2::new(-16, 0), GridSize2::new(16, 16));
+    let mut grid = SparseGrid2D::new();
+    try_write_region_checked(region, |p| field.try_sample(p), |_, v| v > 0.8,
+        |p, occupied| {
+            grid.set(p, occupied);
+            Ok(())
+        })
+}
+```
+
+Streaming retains earlier writes on failure. Dense checked filling is transactional.
+Scalar fields, explicit classification and configurable automata are available;
+editable graph nodes remain downstream responsibilities.
 
 ## CLI and regression tests
 
