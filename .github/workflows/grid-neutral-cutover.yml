@@ -13,6 +13,7 @@ on:
       - "demos/**"
       - "adapters/**"
       - "docs/**"
+      - "tests/**"
       - ".github/workflows/grid-neutral-cutover.yml"
   workflow_dispatch:
 
@@ -24,7 +25,7 @@ jobs:
       - name: Install Rust 1.100.0
         run: |
           rustup toolchain install 1.100.0 --profile minimal
-          rustup component add rustfmt --toolchain 1.100.0
+          rustup component add rustfmt clippy --toolchain 1.100.0
           rustup default 1.100.0
       - name: Verify pinned workspace and no Godot package
         run: |
@@ -41,5 +42,11 @@ jobs:
         run: cargo test --locked -p grid_generation
       - name: Authoritative topology tests
         run: cargo test --locked -p tile_topology
+      - name: All workspace features
+        run: cargo test --workspace --all-features --locked
+      - name: Release tests
+        run: cargo test --workspace --all-features --release --locked
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --all-features --locked
       - name: CLI demo smoke
         run: cargo run --locked -p cli_dual_grid_demo -- --seed 123
