@@ -700,6 +700,26 @@ pub fn visual_tile_rotation(mask: TileMask4, kind: VisualTileKind) -> VisualTile
 mod tests {
     use super::*;
 
+    #[test]
+    fn exhaustive_single_cell_edits_match_rebuild() {
+        let resolver = DualGridResolver::default();
+        for bits in 0u16..512 {
+            let grid = DenseGrid2D::from_fn(GridSize2::new(3, 3), |coord| {
+                bits & (1 << (coord.y * 3 + coord.x)) != 0
+            });
+            for (coord, value) in grid.iter_cells() {
+                let mut edited = grid.clone();
+                assert!(edited.set(coord, !*value));
+                let mut visual = resolver.form_visual_tiles(&grid);
+                for tile in resolver.resolve_logic_cells(&edited, [LogicCellCoord::new(coord)]) {
+                    assert!(visual.set(tile.visual_corner_coord().coord(), tile));
+                }
+                assert_eq!(visual, resolver.form_visual_tiles(&edited), "bits={bits}, coord={coord:?}");
+            }
+        }
+    }
+
+
     const SINGLE_WALL_FIXTURE: &str =
         include_str!("../../../tests/fixtures/dual_grid_single_wall.txt");
 
