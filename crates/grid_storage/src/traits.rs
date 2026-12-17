@@ -53,8 +53,8 @@ pub trait GridBounds {
     fn try_rect(&self) -> Option<GridRect> {
         let min = self.min();
         let max = self.try_max_exclusive()?;
-        let width = usize::try_from(max.x.checked_sub(min.x)?).ok()?;
-        let height = usize::try_from(max.y.checked_sub(min.y)?).ok()?;
+        let width = usize::try_from(i64::from(max.x) - i64::from(min.x)).ok()?;
+        let height = usize::try_from(i64::from(max.y) - i64::from(min.y)).ok()?;
 
         Some(GridRect::new(min, GridSize2::new(width, height)))
     }
