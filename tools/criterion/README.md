@@ -1,33 +1,33 @@
-# Criterion activation
+# Local statistical benchmarks
 
-The staged workload is deliberately outside Cargo target discovery until the
-developer resolves the new dependency with Cargo. From the repository root,
-on fix/grid-core-hardening, with a clean working tree:
+Criterion 0.8.2 is activated as a dev dependency and locked. Run from the
+workspace root. No CI or automatic timing checks.
 
-```powershell
-cargo add --dev --package grid_generation criterion@=0.8.2 --features html_reports
-if ($LASTEXITCODE -ne 0) { throw "Dependency resolution failed" }
-Copy-Item tools/criterion/workspace.rs crates/grid_generation/benches/statistical.rs
-Add-Content crates/grid_generation/Cargo.toml "`n[[bench]]`nname = 'statistical'`nharness = false"
-cargo xtask check
-if ($LASTEXITCODE -ne 0) { throw "Validation failed" }
-git add Cargo.lock crates/grid_generation/Cargo.toml crates/grid_generation/benches/statistical.rs xtask/src/main.rs
-git commit -m "Activate locked Criterion benchmark suite"
-git push
-```
+| Command | Cases | Warm-up / measurement per case | Samples |
+| --- | ---: | --- | ---: |
+| cargo xtask bench | 11 | lightweight harness | 9 batches |
+| cargo xtask bench fast | 10 | 0.2s / 0.5s | 10 |
+| cargo xtask bench standard | 69 | 1s / 2s | 30 |
+| cargo xtask bench full | 69 | 3s / 5s | 100 |
+| cargo xtask bench baseline | 69 | 3s / 5s | 100 |
+| cargo xtask bench compare | 69 | 3s / 5s | 100 |
 
-After activation, remove the staged source in a follow-up commit to avoid
-maintaining duplicate benchmark implementations.
+Fast selects 128x128, sequential reads, 16x16 chunks and 16 dirty cells.
+Standard and full retain the complete matrix. Append a Criterion regex to
+fast, standard or full; e.g. cargo xtask bench fast topology.
+The filter command is an alias for fast with a required regex.
+The criterion command is an alias for full.
 
-Commands:
-- cargo xtask bench / cargo xtask bench quick: existing lightweight suite.
-- cargo xtask bench criterion: statistical suite.
-- cargo xtask bench baseline: save or replace the named reference baseline.
-- cargo xtask bench compare: compare with the saved reference without replacing it.
+Reports are under target/grid-statistical (CRITERION_HOME). Exploratory
+runs use the exploratory baseline; reference-v1 is reserved for baseline
+and compare. Baseline creation reserves a pending marker and publishes a
+completion marker only on success. A completed reference cannot be replaced
+through xtask. If interrupted, archive the entire directory before retrying.
+To intentionally replace a reference, archive the entire directory first.
+Do not run benchmark commands concurrently or modify their output directories
+during execution. Old target/criterion references are not migrated.
 
-Run on the same machine and toolchain with consistent build flags. Criterion
-reports are local under target/criterion by default. No CI or automatic
-benchmarking during sync. The workload covers sequential and deterministic
-permuted hits, grid sizes 32/128/512, chunk sizes 8/16/32/64, dirty batches
-1/16/256/1024, noise and automata. It does not yet cover misses, writes,
-variable occupancy or negative coordinates.
+Record CPU, OS, compiler, commit and flags separately. Compare on the same
+machine with identical settings. The markers do not verify hardware or
+workload compatibility after future source changes. Timing budgets exclude
+compilation, analysis and reporting. Fast is exploratory, not a release gate.
