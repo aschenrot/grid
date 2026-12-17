@@ -427,6 +427,40 @@ fn is_border(coord: GridCoord2, width: usize, height: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exhaustive_automata_buffers_match_allocating_steps() {
+        for bits in 0u16..512 {
+            let input = DenseGrid2D::from_fn(GridSize2::new(3, 3), |coord| {
+                bits & (1 << (coord.y * 3 + coord.x)) != 0
+            });
+            let mut output = DenseGrid2D::new(3, 3, false);
+            for rule in [AutomataRule::CAVE, AutomataRule::LIFE] {
+                assert!(cellular_automata_step_into(&input, &mut output, rule, |v| v));
+                assert_eq!(output, try_cellular_automata_step(&input, rule, |v| v).unwrap());
+            }
+        }
+    }
+    
+    #[test]
+    fn scalar_sampling_is_repeatable_and_bounded_on_normal_domains() {
+        for seed in [0, 1, 42, u32::MAX] {
+            for scale in [0.01, 0.1, 1.0] {
+                let settings = NoiseFieldSettings { scale, seed };
+                let a = NoiseField2D::new(settings);
+                let b = NoiseField2D::new(settings);
+                for y in -16..=16 {
+                    for x in -16..=16 {
+                        let coord = GridCoord2::new(x, y);
+                        let value = a.sample(coord);
+                        assert!((0.0..=1.0).contains(&value));
+                        assert_eq!(value.to_bits(), b.sample(coord).to_bits());
+                    }
+                }
+            }
+        }
+    }
+
     use tile_topology::Occupancy;
 
     fn snapshot(grid: &DenseGrid2D<CellType>) -> Vec<CellType> {
