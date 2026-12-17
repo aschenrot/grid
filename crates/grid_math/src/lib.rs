@@ -165,8 +165,10 @@ impl GridRect {
             return false;
         }
 
-        let local = GridCoord2::new(coord.x - self.origin.x, coord.y - self.origin.y);
-        self.size.contains(local)
+        let x = i64::from(coord.x) - i64::from(self.origin.x);
+        let y = i64::from(coord.y) - i64::from(self.origin.y);
+        usize::try_from(x).is_ok_and(|x| x < self.size.width)
+            && usize::try_from(y).is_ok_and(|y| y < self.size.height)
     }
 
     pub fn max_exclusive(self) -> GridCoord2 {
@@ -350,7 +352,7 @@ pub fn row_major_index(coord: GridCoord2, size: GridSize2) -> Option<usize> {
         return None;
     }
 
-    Some(y * size.width + x)
+    y.checked_mul(size.width)?.checked_add(x)
 }
 
 pub fn coord_from_row_major_index(index: usize, size: GridSize2) -> Option<GridCoord2> {
@@ -378,7 +380,10 @@ pub fn row_major_index_3d(coord: GridCoord3, size: GridSize3) -> Option<usize> {
         return None;
     }
 
-    Some((z * size.height + y) * size.width + x)
+    z.checked_mul(size.height)?
+        .checked_add(y)?
+        .checked_mul(size.width)?
+        .checked_add(x)
 }
 
 pub fn logic_cells_for_corner(corner: GridCoord2) -> [GridCoord2; 4] {
@@ -424,6 +429,24 @@ impl From<GridCoord3> for glam::IVec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn indexing_rejects_arithmetic_overflow() {
+        assert_eq!(
+            row_major_index(GridCoord2::new(1, 1), GridSize2::new(usize::MAX, 2)),
+            None
+        );
+        assert_eq!(
+            row_major_index_3d(GridCoord3::new(1, 0, 1), GridSize3::new(usize::MAX, 1, 2)),
+            None
+        );
+    }
+
+    #[test]
+    fn rect_contains_handles_extreme_coordinates() {
+        let rect = GridRect::new(GridCoord2::new(i32::MIN, 0), GridSize2::new(2, 1));
+        assert!(!rect.contains(GridCoord2::new(i32::MAX, 0)));
+    }
 
     #[test]
     fn row_major_index_rejects_negative_and_out_of_range_coords() {
