@@ -43,3 +43,23 @@ The old Godot adapter used those APIs. Any *external* World Lab or GDExtension c
 ## Non-goals
 
 This crate must not own Godot nodes, GDScript data or chunk-provider diagnostics; ECS, SDF or game-specific meaning; rendering, editor graphs, capability/provider registries, process management, network transports, GPU resources, world save/load or asset catalogs. Core topology remains authoritative in `tile_topology`.
+
+
+## Checked generation and release constraints
+
+`NoiseField2D::try_sample` checks the pinned 2D lattice domain.
+`try_generate_noise_region` and `try_generate_region_checked` return no partial
+dense output. `try_fill_with_noise` stages a replacement grid and commits it
+only on success, requiring an additional dense allocation. Caller callback
+side effects are not transactional. Existing streaming writers retain earlier
+successful writes.
+
+`NoiseConfigError` now includes region, allocation and coordinate-specific
+sampling failures. Exhaustive downstream matches must handle the new variants.
+
+The local FastNoiseLite patch is required for seed safety. Cargo packaging
+normalizes path dependencies with versions to registry dependencies; publishing
+grid_generation against unpatched registry 1.1.1 would lose the correction.
+Do not publish grid_generation until the patched dependency is available from
+an appropriate registry or the implementation is packaged internally with its
+license and provenance. Local Git workspace consumers retain the vendored patch.
