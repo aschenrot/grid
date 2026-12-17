@@ -81,3 +81,19 @@ cargo xtask sync
 same checks, commits tracked formatting changes if necessary, and pushes.
 Both commands suppress successful subprocess output and report failures.
 No CI is required. Run from a checkout with Cargo and Git available.
+
+
+### Local performance benchmarks
+
+Run `cargo xtask bench` independently of correctness validation. It runs the
+locked, optimized workspace benchmark target with fixed 128x128 inputs,
+16x16 chunks, noise seed 42, one warm-up batch and nine timed batches per
+workload. Output is minimum, median and maximum nanoseconds per labeled unit.
+Setup is outside timed batches; allocating operations include allocation and
+destruction. Dirty topology measures resolution only, not applying updates.
+Storage reads are sequential hits, not random accesses or missing cells.
+Automata repeatedly step the same input to isolate buffer allocation effects.
+
+Record the commit, `rustc -Vv`, CPU, OS and build flags alongside results.
+Compare repeated runs on the same machine under similar load. No timing
+thresholds are enforced and no benchmark runs during `xtask sync`.
