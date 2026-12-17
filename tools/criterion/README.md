@@ -6,14 +6,15 @@ workspace root. No CI or automatic timing checks.
 | Command | Cases | Warm-up / measurement per case | Samples |
 | --- | ---: | --- | ---: |
 | cargo xtask bench | 11 | lightweight harness | 9 batches |
-| cargo xtask bench fast | 10 | 0.2s / 0.5s | 10 |
-| cargo xtask bench standard | 69 | 1s / 2s | 30 |
-| cargo xtask bench full | 69 | 3s / 5s | 100 |
-| cargo xtask bench baseline | 69 | 3s / 5s | 100 |
-| cargo xtask bench compare | 69 | 3s / 5s | 100 |
+| cargo xtask bench fast | 12 | 0.2s / 0.5s | 10 |
+| cargo xtask bench standard | 75 | 1s / 2s | 30 |
+| cargo xtask bench full | 75 | 3s / 5s | 100 |
+| cargo xtask bench baseline | 75 | 3s / 5s | 100 |
+| cargo xtask bench compare | 75 | 3s / 5s | 100 |
 
 Fast selects 128x128, sequential reads, 16x16 chunks and 16 dirty cells.
-Standard and full retain the complete matrix. Append a Criterion regex to
+Standard and full retain the complete matrix, including transactional noise fill
+and checked region allocation. Append a Criterion regex to
 fast, standard or full; e.g. cargo xtask bench fast topology.
 The filter command is an alias for fast with a required regex.
 The criterion command is an alias for full.
@@ -22,7 +23,8 @@ Reports use absolute workspace paths under target/grid-statistical:
 fast, standard, full and reference. Baseline and compare share only the
 reference directory. Reference creation requires an empty directory and
 reserves a pending marker; success renames it to a completion marker.
-Archive the reference directory before intentionally replacing a reference
+Old 69-case references lack the six new cases; do not treat them as complete
+75-case references. Archive the reference directory before intentionally replacing a reference
 or recovering from an interrupted run. Never run benchmarks concurrently.
 
 Run cargo xtask bench export to create timestamped ZIP archives under
