@@ -65,11 +65,28 @@ pub trait GridBounds {
     }
 
     fn max_inclusive(&self) -> Option<GridCoord2> {
-        let max = self.max_exclusive();
+        let max = self.try_max_exclusive()?;
         if max.x <= self.min().x || max.y <= self.min().y {
             return None;
         }
 
         Some(GridCoord2::new(max.x - 1, max.y - 1))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_inclusive_bounds_respect_checked_exclusive_bounds() {
+        struct Unrepresentable;
+        impl GridBounds for Unrepresentable {
+            fn min(&self) -> GridCoord2 { GridCoord2::ZERO }
+            fn max_exclusive(&self) -> GridCoord2 { panic!("infallible bound must not be called") }
+            fn try_max_exclusive(&self) -> Option<GridCoord2> { None }
+        }
+        assert_eq!(Unrepresentable.max_inclusive(), None);
+        assert_eq!(Unrepresentable.try_rect(), None);
     }
 }
