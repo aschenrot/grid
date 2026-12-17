@@ -55,6 +55,6 @@ Default workspace members are core crates only:
 - `crates/tile_topology`
 - `crates/grid_prelude`
 
-The CLI demo and generation are workspace members but stay outside the default
-validation surface unless explicitly tested. Engine adapters, if needed, are
+The CLI demo, generation and dependency-free xtask are workspace members outside
+the default build. Local xtask validation explicitly checks the entire workspace. Engine adapters, if needed, are
 separate downstream integrations.
