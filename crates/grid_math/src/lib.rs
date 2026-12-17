@@ -13,8 +13,36 @@ impl GridCoord2 {
         Self { x, y }
     }
 
+    /// Returns None when any component would overflow.
+    pub const fn checked_offset(self, dx: i32, dy: i32) -> Option<Self> {
+        let Some(x) = self.x.checked_add(dx) else {
+            return None;
+        };
+        let Some(y) = self.y.checked_add(dy) else {
+            return None;
+        };
+        Some(Self::new(x, y))
+    }
+
+    /// Panics on coordinate overflow in every build profile.
     pub const fn offset(self, dx: i32, dy: i32) -> Self {
-        Self::new(self.x + dx, self.y + dy)
+        self.checked_offset(dx, dy).expect("grid coordinate overflow")
+    }
+}
+
+impl GridCoord2 {
+    pub const fn checked_add(self, rhs: Self) -> Option<Self> {
+        self.checked_offset(rhs.x, rhs.y)
+    }
+
+    pub const fn checked_sub(self, rhs: Self) -> Option<Self> {
+        let Some(x) = self.x.checked_sub(rhs.x) else {
+            return None;
+        };
+        let Some(y) = self.y.checked_sub(rhs.y) else {
+            return None;
+        };
+        Some(Self::new(x, y))
     }
 }
 
@@ -22,14 +50,13 @@ impl Add for GridCoord2 {
     type Output = Self;
 
     fn add(self, rhs: Self) -> Self::Output {
-        Self::new(self.x + rhs.x, self.y + rhs.y)
+        self.offset(rhs.x, rhs.y)
     }
 }
 
 impl AddAssign for GridCoord2 {
     fn add_assign(&mut self, rhs: Self) {
-        self.x += rhs.x;
-        self.y += rhs.y;
+        *self = *self + rhs;
     }
 }
 
@@ -37,14 +64,13 @@ impl Sub for GridCoord2 {
     type Output = Self;
 
     fn sub(self, rhs: Self) -> Self::Output {
-        Self::new(self.x - rhs.x, self.y - rhs.y)
+        self.checked_sub(rhs).expect("grid coordinate overflow")
     }
 }
 
 impl SubAssign for GridCoord2 {
     fn sub_assign(&mut self, rhs: Self) {
-        self.x -= rhs.x;
-        self.y -= rhs.y;
+        *self = *self - rhs;
     }
 }
 
@@ -62,8 +88,23 @@ impl GridCoord3 {
         Self { x, y, z }
     }
 
+    /// Returns None when any component would overflow.
+    pub const fn checked_offset(self, dx: i32, dy: i32, dz: i32) -> Option<Self> {
+        let Some(x) = self.x.checked_add(dx) else {
+            return None;
+        };
+        let Some(y) = self.y.checked_add(dy) else {
+            return None;
+        };
+        let Some(z) = self.z.checked_add(dz) else {
+            return None;
+        };
+        Some(Self::new(x, y, z))
+    }
+
+    /// Panics on coordinate overflow in every build profile.
     pub const fn offset(self, dx: i32, dy: i32, dz: i32) -> Self {
-        Self::new(self.x + dx, self.y + dy, self.z + dz)
+        self.checked_offset(dx, dy, dz).expect("grid coordinate overflow")
     }
 }
 
@@ -429,6 +470,22 @@ impl From<GridCoord3> for glam::IVec3 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checked_coordinate_arithmetic_rejects_overflow() {
+        let max = GridCoord2::new(i32::MAX, 0);
+        let min = GridCoord2::new(i32::MIN, 0);
+        assert_eq!(max.checked_offset(1, 0), None);
+        assert_eq!(min.checked_sub(GridCoord2::new(1, 0)), None);
+        assert_eq!(min.checked_sub(min), Some(GridCoord2::ZERO));
+        assert_eq!(GridCoord3::new(0, 0, i32::MAX).checked_offset(0, 0, 1), None);
+    }
+
+    #[test]
+    #[should_panic(expected = "grid coordinate overflow")]
+    fn coordinate_operator_rejects_overflow_in_all_profiles() {
+        let _ = GridCoord2::new(i32::MAX, 0) + GridCoord2::new(1, 0);
+    }
 
     #[test]
     fn indexing_rejects_arithmetic_overflow() {
