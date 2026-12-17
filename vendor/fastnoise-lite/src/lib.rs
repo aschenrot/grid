@@ -52,7 +52,6 @@
 // Discord: Keavon (preferred) | Email: see <https://keavon.com> for the address | GitHub: Keavon (https://github.com/Keavon)
 
 #![doc = include_str!("../README.md")]
-
 #![cfg_attr(not(feature = "std"), no_std)]
 #![allow(clippy::excessive_precision)]
 
@@ -1529,7 +1528,7 @@ impl FastNoiseLite {
          * let R3 = 2. / 3.;
          * let r = (x + y + z) * R3; // Rotation, not skew
          * x = r - x; y = r - y; z = r - z;
-        	*/
+         */
 
         let i = Self::fast_floor(x);
         let j = Self::fast_floor(y);

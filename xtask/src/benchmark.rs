@@ -39,22 +39,17 @@ fn benchmark_home(root: &Path, mode: &str) -> Result<PathBuf, String> {
 
 // Keep reference measurements on a single, stable full-suite configuration.
 pub(crate) fn statistical_bench(args: &[String]) -> Result<(), String> {
-    let (mode, filter) =
-        match args {
-            [mode] => (mode.as_str(), None),
-            [mode, filter]
-                if matches!(
-                    mode.as_str(),
-                    "fast" | "standard" | "full"
-                ) =>
-            {
-                (mode.as_str(), Some(filter.as_str()))
-            }
-            _ => return Err(
-                "Usage: cargo xtask bench <fast|standard|full|baseline|compare> [filter]"
-                    .into(),
-            ),
-        };
+    let (mode, filter) = match args {
+        [mode] => (mode.as_str(), None),
+        [mode, filter] if matches!(mode.as_str(), "fast" | "standard" | "full") => {
+            (mode.as_str(), Some(filter.as_str()))
+        }
+        _ => {
+            return Err(
+                "Usage: cargo xtask bench <fast|standard|full|baseline|compare> [filter]".into(),
+            );
+        }
+    };
     let mut command = Command::new("cargo");
     command.args([
         "bench",

@@ -171,9 +171,16 @@ where
     })
 }
 
-fn resolve_rule<R: TileRule>(rule: &R, corner: DualGridCorner, mask: crate::TileMask4) -> VisualTile {
+fn resolve_rule<R: TileRule>(
+    rule: &R,
+    corner: DualGridCorner,
+    mask: crate::TileMask4,
+) -> VisualTile {
     let descriptor = rule.visual_tile_for_mask(corner, mask).descriptor();
-    VisualTile::new(corner, crate::VisualTileDescriptor::new(mask, descriptor.kind(), descriptor.rotation()))
+    VisualTile::new(
+        corner,
+        crate::VisualTileDescriptor::new(mask, descriptor.kind(), descriptor.rotation()),
+    )
 }
 
 #[cfg(test)]
@@ -184,8 +191,14 @@ mod invariant_tests {
     struct InvalidRule;
     impl TileRule for InvalidRule {
         fn visual_tile_for_mask(&self, _: DualGridCorner, _: TileMask4) -> VisualTile {
-            VisualTile::new(DualGridCorner::from_visual_coord(VisualCornerCoord::ZERO),
-                VisualTileDescriptor::new(TileMask4::EMPTY, VisualTileKind::Debug, VisualTileRotation::DEG_90))
+            VisualTile::new(
+                DualGridCorner::from_visual_coord(VisualCornerCoord::ZERO),
+                VisualTileDescriptor::new(
+                    TileMask4::EMPTY,
+                    VisualTileKind::Debug,
+                    VisualTileRotation::DEG_90,
+                ),
+            )
         }
     }
 
@@ -194,19 +207,38 @@ mod invariant_tests {
         let grid = DenseGrid2D::new(1, 1, true);
         let resolver = DualGridResolver::new(InvalidRule);
         let full = resolver.form_visual_tiles(&grid);
-        let region = resolver.try_resolve_region(&grid, grid_math::GridRect::from_size(GridSize2::new(2, 2))).unwrap();
+        let region = resolver
+            .try_resolve_region(&grid, grid_math::GridRect::from_size(GridSize2::new(2, 2)))
+            .unwrap();
         assert_eq!(full, region);
         let cell = LogicCellCoord::ZERO;
         for tile in resolver.resolve_logic_cell(&grid, cell) {
-            assert_eq!(tile.descriptor().mask(), dual_grid_mask_at(&grid, tile.visual_corner_coord()));
+            assert_eq!(
+                tile.descriptor().mask(),
+                dual_grid_mask_at(&grid, tile.visual_corner_coord())
+            );
             assert!(!tile.descriptor().mask().is_empty());
             assert_eq!(tile.descriptor().kind(), VisualTileKind::Debug);
             assert_eq!(tile.descriptor().rotation(), VisualTileRotation::DEG_90);
             assert_eq!(full.get(tile.visual_corner_coord().coord()), Some(&tile));
         }
-        for tile in resolver.resolve_logic_cells(&grid, [cell]).into_iter().chain(resolver.resolve_logic_cell_checked(&grid, cell).into_iter().flatten()) {
+        for tile in resolver
+            .resolve_logic_cells(&grid, [cell])
+            .into_iter()
+            .chain(
+                resolver
+                    .resolve_logic_cell_checked(&grid, cell)
+                    .into_iter()
+                    .flatten(),
+            )
+        {
             assert_eq!(full.get(tile.visual_corner_coord().coord()), Some(&tile));
         }
-        assert_eq!(full.iter_cells().filter(|(coord, tile)| *coord == tile.visual_corner_coord().coord()).count(), 4);
+        assert_eq!(
+            full.iter_cells()
+                .filter(|(coord, tile)| *coord == tile.visual_corner_coord().coord())
+                .count(),
+            4
+        );
     }
 }

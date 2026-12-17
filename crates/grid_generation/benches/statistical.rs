@@ -1,7 +1,8 @@
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use grid_generation::{
-    AutomataRule, NoiseFillSettings, try_fill_with_noise, try_generate_noise_region, NoiseField2D, NoiseFieldSettings, ScalarField2D, ScalarFieldExt,
-    cellular_automata_step_into, try_cellular_automata_step,
+    AutomataRule, NoiseField2D, NoiseFieldSettings, NoiseFillSettings, ScalarField2D,
+    ScalarFieldExt, cellular_automata_step_into, try_cellular_automata_step, try_fill_with_noise,
+    try_generate_noise_region,
 };
 use grid_math::{GridCoord2, GridRect, GridSize2, row_major_index};
 use grid_storage::{ChunkedGrid2D, DenseGrid2D, SparseGrid2D};
@@ -128,7 +129,10 @@ fn workloads(c: &mut Criterion) {
             })
         });
         group.bench_function(BenchmarkId::new("noise-region-allocate", side), |b| {
-            b.iter(|| try_generate_noise_region(black_box(GridRect::from_size(size)), black_box(settings)).unwrap())
+            b.iter(|| {
+                try_generate_noise_region(black_box(GridRect::from_size(size)), black_box(settings))
+                    .unwrap()
+            })
         });
         let mut output = DenseGrid2D::new(side, side, false);
         group.bench_function(BenchmarkId::new("automata-allocate", side), |b| {

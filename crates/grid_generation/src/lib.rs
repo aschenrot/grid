@@ -13,10 +13,14 @@ pub use field::{
     CombinedField, ConstantField, MappedField, RemappedField, ScalarField2D, ScalarFieldExt,
 };
 pub use noise::{
-    NoiseConfigError, NoiseSampleError, NoiseField2D, NoiseFieldSettings, NoiseFillSettings, SeededGridGenerator,
-    classify_threshold, fill_with_noise, try_fill_with_noise, try_generate_noise_region,
+    NoiseConfigError, NoiseField2D, NoiseFieldSettings, NoiseFillSettings, NoiseSampleError,
+    SeededGridGenerator, classify_threshold, fill_with_noise, try_fill_with_noise,
+    try_generate_noise_region,
 };
-pub use region::{CheckedRegionWriteError, try_write_region_checked, RegionSampleError, try_generate_region_checked, RegionWriteError, fill_from_field, try_generate_region, try_write_region};
+pub use region::{
+    CheckedRegionWriteError, RegionSampleError, RegionWriteError, fill_from_field,
+    try_generate_region, try_generate_region_checked, try_write_region, try_write_region_checked,
+};
 
 #[cfg(test)]
 use grid_math::{GridCoord2, GridSize2};
@@ -69,7 +73,6 @@ mod tests {
             }
         }
     }
-
 
     fn snapshot(grid: &DenseGrid2D<CellType>) -> Vec<CellType> {
         grid.cells().to_vec()
@@ -329,5 +332,4 @@ mod tests {
 
         assert_eq!(snapshot(&a), snapshot(&b));
     }
-
 }

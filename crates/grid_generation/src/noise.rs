@@ -1,4 +1,4 @@
-use crate::{ScalarField2D, RegionSampleError, try_generate_region_checked};
+use crate::{RegionSampleError, ScalarField2D, try_generate_region_checked};
 use fastnoise_lite::{FastNoiseLite, FractalType, NoiseType};
 use grid_math::GridCoord2;
 use grid_storage::DenseGrid2D;
@@ -69,7 +69,10 @@ pub enum NoiseConfigError {
     NonFiniteThreshold,
     InvalidRegion,
     Allocation,
-    Sample { coord: GridCoord2, source: NoiseSampleError },
+    Sample {
+        coord: GridCoord2,
+        source: NoiseSampleError,
+    },
 }
 
 impl NoiseFieldSettings {
@@ -100,7 +103,10 @@ impl NoiseField2D {
         noise.set_fractal_type(Some(FractalType::FBm));
         noise.set_fractal_octaves(Some(4));
         noise.set_frequency(Some(settings.scale));
-        Ok(Self { noise, scale: settings.scale })
+        Ok(Self {
+            noise,
+            scale: settings.scale,
+        })
     }
 }
 
@@ -137,14 +143,17 @@ impl NoiseField2D {
             sy *= 2.0;
         }
         let value = (self.noise.get_noise_2d(x, y) + 1.0) / 2.0;
-        if !value.is_finite() { return Err(NoiseSampleError); }
+        if !value.is_finite() {
+            return Err(NoiseSampleError);
+        }
         Ok((value * 1.3).clamp(0.0, 1.0))
     }
 }
 
 impl ScalarField2D for NoiseField2D {
     fn sample(&self, coord: GridCoord2) -> f32 {
-        self.try_sample(coord).expect("noise lattice coordinate out of range")
+        self.try_sample(coord)
+            .expect("noise lattice coordinate out of range")
     }
 }
 
@@ -166,7 +175,8 @@ pub fn try_fill_with_noise(
     grid: &mut DenseGrid2D<CellType>,
     settings: NoiseFillSettings,
 ) -> Result<(), NoiseConfigError> {
-    let replacement = try_generate_noise_region(grid_math::GridRect::from_size(grid.size()), settings)?;
+    let replacement =
+        try_generate_noise_region(grid_math::GridRect::from_size(grid.size()), settings)?;
     *grid = replacement;
     Ok(())
 }
@@ -181,13 +191,17 @@ pub fn try_generate_noise_region(
         scale: settings.scale,
         seed: settings.seed,
     })?;
-    try_generate_region_checked(region, CellType::Empty, |coord| field.try_sample(coord),
-        |_, value| classify_threshold(value, settings.threshold))
-        .map_err(|error| match error {
-            RegionSampleError::InvalidRegion => NoiseConfigError::InvalidRegion,
-            RegionSampleError::Allocation => NoiseConfigError::Allocation,
-            RegionSampleError::Sample { coord, source } => NoiseConfigError::Sample { coord, source },
-        })
+    try_generate_region_checked(
+        region,
+        CellType::Empty,
+        |coord| field.try_sample(coord),
+        |_, value| classify_threshold(value, settings.threshold),
+    )
+    .map_err(|error| match error {
+        RegionSampleError::InvalidRegion => NoiseConfigError::InvalidRegion,
+        RegionSampleError::Allocation => NoiseConfigError::Allocation,
+        RegionSampleError::Sample { coord, source } => NoiseConfigError::Sample { coord, source },
+    })
 }
 
 #[cfg(test)]
@@ -196,7 +210,15 @@ mod safety_tests {
 
     #[test]
     fn wrapping_seed_boundary_is_repeatable() {
-        for seed in [2147483643, 2147483644, 2147483645, 2147483646, 2147483647, 2147483648, u32::MAX] {
+        for seed in [
+            2147483643,
+            2147483644,
+            2147483645,
+            2147483646,
+            2147483647,
+            2147483648,
+            u32::MAX,
+        ] {
             let field = NoiseField2D::new(NoiseFieldSettings { scale: 0.1, seed });
             let coord = GridCoord2::new(-17, 29);
             let value = field.try_sample(coord).unwrap();
@@ -207,14 +229,33 @@ mod safety_tests {
 
     #[test]
     fn transformed_coordinate_limits_are_checked() {
-        let field = NoiseField2D::new(NoiseFieldSettings { scale: 1.0, seed: 42 });
+        let field = NoiseField2D::new(NoiseFieldSettings {
+            scale: 1.0,
+            seed: 42,
+        });
         for x in [i32::MIN, i32::MAX] {
-            assert_eq!(field.try_sample(GridCoord2::new(x, x)), Err(NoiseSampleError));
+            assert_eq!(
+                field.try_sample(GridCoord2::new(x, x)),
+                Err(NoiseSampleError)
+            );
         }
-        let huge = NoiseField2D::new(NoiseFieldSettings { scale: f32::MAX, seed: 42 });
-        assert_eq!(huge.try_sample(GridCoord2::new(1, 1)), Err(NoiseSampleError));
-        let small = NoiseField2D::new(NoiseFieldSettings { scale: 0.001, seed: 42 });
-        assert!(small.try_sample(GridCoord2::new(i32::MIN, i32::MAX)).is_ok());
+        let huge = NoiseField2D::new(NoiseFieldSettings {
+            scale: f32::MAX,
+            seed: 42,
+        });
+        assert_eq!(
+            huge.try_sample(GridCoord2::new(1, 1)),
+            Err(NoiseSampleError)
+        );
+        let small = NoiseField2D::new(NoiseFieldSettings {
+            scale: 0.001,
+            seed: 42,
+        });
+        assert!(
+            small
+                .try_sample(GridCoord2::new(i32::MIN, i32::MAX))
+                .is_ok()
+        );
     }
 
     #[test]
@@ -225,8 +266,12 @@ mod safety_tests {
                 for y in -16..=16 {
                     for x in -16..=16 {
                         let (wx, wy) = field.noise.domain_warp_2d(x as f32, y as f32);
-                        let expected = (((field.noise.get_noise_2d(wx, wy) + 1.0) / 2.0) * 1.3).clamp(0.0, 1.0);
-                        assert_eq!(field.try_sample(GridCoord2::new(x, y)).unwrap().to_bits(), expected.to_bits());
+                        let expected = (((field.noise.get_noise_2d(wx, wy) + 1.0) / 2.0) * 1.3)
+                            .clamp(0.0, 1.0);
+                        assert_eq!(
+                            field.try_sample(GridCoord2::new(x, y)).unwrap().to_bits(),
+                            expected.to_bits()
+                        );
                     }
                 }
             }
@@ -242,7 +287,8 @@ mod transaction_tests {
     fn sampling_failure_leaves_existing_grid_unchanged() {
         let mut grid = DenseGrid2D::new(2, 2, CellType::Wall);
         let original = grid.clone();
-        let error = try_fill_with_noise(&mut grid, NoiseFillSettings::new(f32::MAX, 0.5, 42)).unwrap_err();
+        let error =
+            try_fill_with_noise(&mut grid, NoiseFillSettings::new(f32::MAX, 0.5, 42)).unwrap_err();
         assert!(matches!(error, NoiseConfigError::Sample { .. }));
         assert_eq!(grid, original);
     }
@@ -252,7 +298,11 @@ mod transaction_tests {
         let settings = NoiseFillSettings::new(0.1, 0.5, 42);
         let mut grid = DenseGrid2D::new(8, 8, CellType::Empty);
         try_fill_with_noise(&mut grid, settings).unwrap();
-        assert_eq!(grid, try_generate_noise_region(grid_math::GridRect::from_size(grid.size()), settings).unwrap());
+        assert_eq!(
+            grid,
+            try_generate_noise_region(grid_math::GridRect::from_size(grid.size()), settings)
+                .unwrap()
+        );
     }
 }
 
@@ -275,6 +325,9 @@ impl std::fmt::Display for NoiseConfigError {
 }
 impl std::error::Error for NoiseConfigError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self { Self::Sample { source, .. } => Some(source), _ => None }
+        match self {
+            Self::Sample { source, .. } => Some(source),
+            _ => None,
+        }
     }
 }
