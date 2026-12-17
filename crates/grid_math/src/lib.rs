@@ -573,7 +573,10 @@ mod tests {
     #[test]
     fn checked_box_rejects_invalid_extent() {
         let size = GridSize3::new(1, 1, 1);
-        assert_eq!(GridBox::try_new(GridCoord3::new(0, 0, i32::MAX), size), None);
+        assert_eq!(
+            GridBox::try_new(GridCoord3::new(0, 0, i32::MAX), size),
+            None
+        );
         let origin = GridCoord3::new(i32::MIN, 0, 0);
         let bounds = GridBox::try_new(origin, size).unwrap();
         assert!(bounds.contains(origin));

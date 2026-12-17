@@ -855,7 +855,12 @@ mod dense_constructor_tests {
     fn invalid_dimensions_are_rejected_before_allocation() {
         assert!(DenseGrid2D::try_new(usize::MAX, 1, 0u8).is_none());
         assert!(DenseGrid3D::try_new(1, 1, usize::MAX, 0u8).is_none());
-        assert!(DenseGrid2D::<u8>::try_from_fn(GridSize2::new(usize::MAX, 1), |_| panic!("unexpected callback")).is_none());
+        assert!(
+            DenseGrid2D::<u8>::try_from_fn(GridSize2::new(usize::MAX, 1), |_| panic!(
+                "unexpected callback"
+            ))
+            .is_none()
+        );
     }
 
     #[test]
@@ -864,6 +869,11 @@ mod dense_constructor_tests {
         assert_eq!(grid.cells(), &[7; 4]);
         assert!(grid.neighbors_8(GridCoord2::new(i32::MAX, 0)).is_empty());
         assert!(grid.neighbors_4(GridCoord2::new(i32::MIN, 0)).is_empty());
-        assert_eq!(DenseGrid3D::try_new(1, 1, 1, 7).unwrap().get(GridCoord3::ZERO), Some(&7));
+        assert_eq!(
+            DenseGrid3D::try_new(1, 1, 1, 7)
+                .unwrap()
+                .get(GridCoord3::ZERO),
+            Some(&7)
+        );
     }
 }
