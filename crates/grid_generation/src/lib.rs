@@ -15,10 +15,10 @@ pub use field::{
 };
 pub use noise::{
     NoiseConfigError, NoiseSampleError, NoiseField2D, NoiseFieldSettings, NoiseFillSettings, SeededGridGenerator,
-    classify_threshold, fill_with_noise, try_fill_with_noise,
+    classify_threshold, fill_with_noise, try_fill_with_noise, try_generate_noise_region,
 };
 pub use pattern::test_pattern;
-pub use region::{RegionWriteError, fill_from_field, try_generate_region, try_write_region};
+pub use region::{RegionSampleError, try_generate_region_checked, RegionWriteError, fill_from_field, try_generate_region, try_write_region};
 
 #[cfg(test)]
 use grid_math::{GridCoord2, GridSize2};
