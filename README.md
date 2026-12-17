@@ -30,6 +30,25 @@ let tile = visual
 assert_eq!(tile.descriptor().mask().bits(), 0b1000);
 ```
 
+## World-space topology
+
+```rust
+use grid_prelude::*;
+
+let mut grid = ChunkedGrid2D::new(GridSize2::new(16, 16));
+grid.set(GridCoord2::new(-1, 0), true, false);
+grid.set(GridCoord2::ZERO, true, false);
+let region = GridRect::new(GridCoord2::new(-16, 0), GridSize2::new(32, 16));
+let visual = try_form_visual_region(&grid, region).unwrap();
+let updates = DualGridResolver::default().resolve_logic_cells(
+    &grid, [LogicCellCoord::ZERO],
+);
+```
+
+See [architecture](docs/architecture.md) for sampling, region ownership and
+incremental update contracts. Chunk mutation now returns a dimension-preserving
+`ChunkMut` wrapper instead of a mutable dense-grid reference.
+
 ## Local validation
 
 Validation runs locally only; this repository does not use GitHub Actions CI.
