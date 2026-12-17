@@ -371,6 +371,8 @@ impl fmt::Display for VisualTile {
 }
 
 /// Policy hook for converting a mask into a visual tile.
+/// Custom rules must preserve the supplied corner and occupancy mask.
+/// The kind and rotation may be customized for the consumer's tile set.
 pub trait TileRule {
     fn visual_tile_for_mask(&self, corner: DualGridCorner, mask: TileMask4) -> VisualTile;
 }
@@ -530,6 +532,15 @@ where
     G::Cell: Occupancy,
 {
     form_visual_tiles_with_rule(grid, &StandardTileRule)
+}
+
+/// Fallible full-grid resolution using the standard tile rule.
+pub fn try_form_visual_tiles<G>(grid: &G) -> Option<DenseGrid2D<VisualTile>>
+where
+    G: GridRead,
+    G::Cell: Occupancy,
+{
+    try_form_visual_tiles_with_rule(grid, &StandardTileRule)
 }
 
 pub fn form_visual_tiles_with_rule<G, R>(grid: &G, rule: &R) -> DenseGrid2D<VisualTile>
