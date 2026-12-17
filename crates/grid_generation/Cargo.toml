@@ -10,3 +10,7 @@ grid_math.workspace = true
 grid_storage.workspace = true
 rand.workspace = true
 tile_topology.workspace = true
+
+[[bench]]
+name = "workspace"
+harness = false
