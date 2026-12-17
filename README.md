@@ -49,3 +49,16 @@ cargo metadata --locked --no-deps
 ```
 
 The existing `fill_with_noise` and `cellular_automata_step` algorithms remain intact; independent scalar sampling and configurable CA are being specified in [Grid #2](https://github.com/aschenrot/grid/issues/2). Graph nodes, typed ports and execution remain the responsibility of consuming applications/platforms such as Riesel, not Grid core.
+
+### Local task runner
+
+```sh
+cargo xtask check
+cargo xtask sync
+```
+
+`check` formats the workspace and runs strict Clippy and debug/release tests.
+`sync` requires a clean tracked working tree, pulls fast-forward only, runs the
+same checks, commits tracked formatting changes if necessary, and pushes.
+Both commands suppress successful subprocess output and report failures.
+No CI is required. Run from a checkout with Cargo and Git available.
