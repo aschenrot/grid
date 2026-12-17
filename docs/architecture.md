@@ -8,7 +8,7 @@ generation helpers. The source of truth is the split crate workspace under
 
 - `grid_math` owns coordinates, sizes, bounds, directions, neighbor offsets,
   row-major index helpers, and dual-grid coordinate helpers.
-- `grid_storage` owns dense storage and common grid access traits. It depends
+- `grid_storage` owns dense, sparse and chunked storage and common grid access traits. It depends
   only on `grid_math`.
 - `tile_topology` owns occupancy, dual-grid mask formation, visual tile
   classification, descriptor creation, and dirty-cell invalidation. It depends
@@ -23,8 +23,8 @@ ECS, renderers, asset systems, `fastnoise-lite`, `rand`, or required `glam`.
 
 ## Frozen Coordinate Contract
 
-The grid uses integer coordinates with origin `(0, 0)` at the top-left logic
-cell. Positive `x` moves right. Positive `y` moves down.
+Dense grids use integer coordinates with origin `(0, 0)` at the top-left logic
+cell. Sparse and chunked grids use signed world coordinates. Positive `x` moves right. Positive `y` moves down.
 
 `tile_topology` uses semantic coordinate wrappers at the public topology
 boundary:
@@ -52,7 +52,7 @@ nodes, transforms, quaternions, ECS bundles, or asset handles.
 
 ## Dirty-Cell Invalidation
 
-Changing logic cell `(x, y)` affects exactly four visual corners:
+Changing logic cell `(x, y)` affects up to four representable visual corners:
 
 - `(x, y)`
 - `(x + 1, y)`
@@ -74,3 +74,29 @@ block:
 
 That is available as a convenience helper, but it is not the core coordinate
 contract. Block origin `(x, y)` maps to visual corner `(x + 1, y + 1)`.
+
+## Sampling and region ownership
+
+`GridRead` describes finite zero-origin storage. Its blanket implementation of
+`GridSample2D` preserves compatibility with existing finite providers. Sparse
+and chunked storage implement sampling directly. Missing samples and coordinates
+outside the i32 domain are empty. A provider implementing GridRead cannot also
+supply a conflicting GridSample2D implementation.
+
+`try_form_visual_region` accepts a half-open rectangle of world visual corners.
+The returned dense grid uses local indices; standard-rule tiles retain world
+coordinates. Custom TileRule implementations must preserve the supplied corner
+and mask for consistent placement and occupancy. Sampling is not clipped to the
+output rectangle. Adjacent regions can therefore partition corner ownership
+without seams when they sample the same stable world state.
+
+Apply all logic edits before calling `resolve_logic_cells`. It deduplicates
+representable corners and returns tiles in y-then-x order. Consumers route
+updates to their owning visual regions and translate world coordinates to local
+indices. Missing chunks are empty; loading or unloading chunks requires
+invalidating affected corners as with other occupancy changes.
+
+Checked coordinate and extent APIs return None on unrepresentable values.
+Dense fallible constructors also handle cell-buffer reservation failures.
+Chunk mutation uses ChunkMut, which exposes cells without allowing replacement
+of the underlying grid dimensions. Legacy infallible APIs can panic.
