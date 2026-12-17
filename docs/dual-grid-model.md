@@ -88,3 +88,11 @@ The finite full-grid helper still generates the extra outer row and column.
 After editing logic cells, call DualGridResolver::resolve_logic_cells with the
 changed coordinates. Shared corners are resolved once, in row-major order.
 The result includes empty tiles so consumers can clear previous visuals.
+
+## Custom classification
+
+TileRule may customize kind and clockwise rotation. All resolver paths rebuild
+the tile with the authoritative input corner and mask. Direct calls to a custom
+rule are not resolver-validated. Use checked incremental resolution at i32
+coordinate boundaries; unrepresentable affected corners are omitted by batched
+resolution and represented by None in the checked single-cell array.
