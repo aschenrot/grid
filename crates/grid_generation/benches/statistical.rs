@@ -32,7 +32,9 @@ fn workloads(c: &mut Criterion) {
                     .collect(),
             ),
         ] {
-            if fast && pattern != "sequential" { continue; }
+            if fast && pattern != "sequential" {
+                continue;
+            }
             let label = format!("{side}/{pattern}");
             group.bench_function(BenchmarkId::new("index", &label), |b| {
                 b.iter(|| {
@@ -56,7 +58,9 @@ fn workloads(c: &mut Criterion) {
                 })
             });
             for chunk in [8, 16, 32, 64] {
-                if fast && chunk != 16 { continue; }
+                if fast && chunk != 16 {
+                    continue;
+                }
                 let mut grid = ChunkedGrid2D::new(GridSize2::new(chunk, chunk));
                 for (p, v) in dense.iter_cells() {
                     assert!(grid.set(p, *v, false).is_some());
@@ -77,7 +81,9 @@ fn workloads(c: &mut Criterion) {
             b.iter(|| resolver.form_visual_tiles(black_box(&dense)))
         });
         for count in [1, 16, 256, 1024] {
-            if fast && count != 16 { continue; }
+            if fast && count != 16 {
+                continue;
+            }
             let dirty: Vec<_> = coords
                 .iter()
                 .take(count)

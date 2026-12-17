@@ -106,29 +106,69 @@ fn quick_bench() -> Result<(), String> {
 
 // Keep reference measurements on a single, stable full-suite configuration.
 fn statistical_bench(args: &[String]) -> Result<(), String> {
-    let (mode, filter) = match args {
-        [mode] => (mode.as_str(), None),
-        [mode, filter] if matches!(mode.as_str(), "fast" | "standard" | "full" | "criterion" | "filter") => {
-            (mode.as_str(), Some(filter.as_str()))
-        }
-        _ => return Err("Usage: cargo xtask bench <fast|standard|full|filter|baseline|compare> [filter]".into()),
-    };
+    let (mode, filter) =
+        match args {
+            [mode] => (mode.as_str(), None),
+            [mode, filter]
+                if matches!(
+                    mode.as_str(),
+                    "fast" | "standard" | "full" | "criterion" | "filter"
+                ) =>
+            {
+                (mode.as_str(), Some(filter.as_str()))
+            }
+            _ => return Err(
+                "Usage: cargo xtask bench <fast|standard|full|filter|baseline|compare> [filter]"
+                    .into(),
+            ),
+        };
     let mut command = Command::new("cargo");
-    command.args(["bench", "--locked", "-p", "grid_generation", "--bench", "statistical", "--"]);
+    command.args([
+        "bench",
+        "--locked",
+        "-p",
+        "grid_generation",
+        "--bench",
+        "statistical",
+        "--",
+    ]);
     // Explicit target directory makes the baseline guard and Criterion agree.
     let target = Path::new("target").join("grid-statistical");
     command.env("CRITERION_HOME", &target);
     match mode {
         "fast" | "filter" => {
-            command.args(["--warm-up-time", "0.2", "--measurement-time", "0.5", "--sample-size", "10", "--noplot"]);
+            command.args([
+                "--warm-up-time",
+                "0.2",
+                "--measurement-time",
+                "0.5",
+                "--sample-size",
+                "10",
+                "--noplot",
+            ]);
             command.env("GRID_BENCH_FAST", "1");
         }
         "standard" => {
-            command.args(["--warm-up-time", "1", "--measurement-time", "2", "--sample-size", "30", "--noplot"]);
+            command.args([
+                "--warm-up-time",
+                "1",
+                "--measurement-time",
+                "2",
+                "--sample-size",
+                "30",
+                "--noplot",
+            ]);
             command.env_remove("GRID_BENCH_FAST");
         }
         "full" | "criterion" | "baseline" | "compare" => {
-            command.args(["--warm-up-time", "3", "--measurement-time", "5", "--sample-size", "100"]);
+            command.args([
+                "--warm-up-time",
+                "3",
+                "--measurement-time",
+                "5",
+                "--sample-size",
+                "100",
+            ]);
             command.env_remove("GRID_BENCH_FAST");
         }
         _ => return Err("Unknown benchmark profile".into()),
@@ -141,12 +181,17 @@ fn statistical_bench(args: &[String]) -> Result<(), String> {
             return Err("Reference already exists. Archive the benchmark directory before creating a new reference.".into());
         }
         // Exclusive creation also rejects interrupted or concurrent baseline runs.
-        std::fs::OpenOptions::new().write(true).create_new(true).open(&pending)
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&pending)
             .map_err(|e| format!("Cannot reserve baseline: {e}"))?;
         command.args(["--save-baseline", "reference-v1"]);
     } else if mode == "compare" {
         if !marker.is_file() || pending.exists() {
-            return Err("No completed reference-v1 baseline. Run cargo xtask bench baseline first.".into());
+            return Err(
+                "No completed reference-v1 baseline. Run cargo xtask bench baseline first.".into(),
+            );
         }
         command.args(["--baseline", "reference-v1"]);
     } else {
