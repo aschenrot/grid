@@ -123,7 +123,9 @@ pub fn fill_with_noise(grid: &mut DenseGrid2D<CellType>, settings: NoiseFillSett
         scale: settings.scale,
         seed: settings.seed,
     });
-    fill_from_field(grid, &field, |_, value| classify_threshold(value, settings.threshold));
+    fill_from_field(grid, &field, |_, value| {
+        classify_threshold(value, settings.threshold)
+    });
 }
 
 pub fn cellular_automata_step(grid: &DenseGrid2D<CellType>) -> DenseGrid2D<CellType> {
@@ -178,26 +180,54 @@ mod tests {
     #[test]
     fn world_regions_match_independent_noise_samples() {
         use grid_math::GridRect;
-        let field = NoiseField2D::new(NoiseFieldSettings { scale: 0.1, seed: 123 });
-        let whole = try_generate_region(&field, GridRect::new(GridCoord2::new(-4, 0), GridSize2::new(8, 3)), |_, value| value).unwrap();
+        let field = NoiseField2D::new(NoiseFieldSettings {
+            scale: 0.1,
+            seed: 123,
+        });
+        let whole = try_generate_region(
+            &field,
+            GridRect::new(GridCoord2::new(-4, 0), GridSize2::new(8, 3)),
+            |_, value| value,
+        )
+        .unwrap();
         for x in [-4, 0] {
-            let part = try_generate_region(&field, GridRect::new(GridCoord2::new(x, 0), GridSize2::new(4, 3)), |_, value| value).unwrap();
+            let part = try_generate_region(
+                &field,
+                GridRect::new(GridCoord2::new(x, 0), GridSize2::new(4, 3)),
+                |_, value| value,
+            )
+            .unwrap();
             for (local, value) in part.iter_cells() {
-                assert_eq!(whole.get(GridCoord2::new(x + 4 + local.x, local.y)), Some(value));
+                assert_eq!(
+                    whole.get(GridCoord2::new(x + 4 + local.x, local.y)),
+                    Some(value)
+                );
             }
         }
-        assert!(try_generate_region(&field, GridRect::new(GridCoord2::new(i32::MAX, 0), GridSize2::new(1, 1)), |_, value| value).is_none());
+        assert!(
+            try_generate_region(
+                &field,
+                GridRect::new(GridCoord2::new(i32::MAX, 0), GridSize2::new(1, 1)),
+                |_, value| value
+            )
+            .is_none()
+        );
     }
 
     #[test]
     fn generic_classifier_preserves_world_coordinates() {
         struct Constant;
         impl ScalarField2D for Constant {
-            fn sample(&self, _: GridCoord2) -> f32 { 0.5 }
+            fn sample(&self, _: GridCoord2) -> f32 {
+                0.5
+            }
         }
         let region = grid_math::GridRect::new(GridCoord2::new(-3, 7), GridSize2::new(2, 1));
         let grid = try_generate_region(&Constant, region, |coord, value| (coord, value)).unwrap();
-        assert_eq!(grid.get(GridCoord2::ZERO), Some(&(GridCoord2::new(-3, 7), 0.5)));
+        assert_eq!(
+            grid.get(GridCoord2::ZERO),
+            Some(&(GridCoord2::new(-3, 7), 0.5))
+        );
         assert_eq!(classify_threshold(0.5, 0.5), CellType::Empty);
     }
 
