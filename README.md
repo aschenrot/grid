@@ -67,7 +67,7 @@ cargo run --locked -p cli_dual_grid_demo -- --seed 123
 cargo metadata --locked --no-deps
 ```
 
-The existing `fill_with_noise` and `cellular_automata_step` algorithms remain intact; independent scalar sampling and configurable CA are being specified in [Grid #2](https://github.com/aschenrot/grid/issues/2). Graph nodes, typed ports and execution remain the responsibility of consuming applications/platforms such as Riesel, not Grid core.
+The legacy noise and cave algorithms remain available for valid configurations. Independent scalar fields, composition, configurable automata and streaming generation are available in the optional generation crate. See [generation contracts](docs/generation-boundary.md) for limitations and remaining [Grid #2](https://github.com/aschenrot/grid/issues/2) scope. Graph nodes, typed ports and execution remain the responsibility of consuming applications/platforms such as Riesel, not Grid core.
 
 ### Local task runner
 
