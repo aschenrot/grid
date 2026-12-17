@@ -28,10 +28,10 @@ fn benchmark_home(root: &Path, mode: &str) -> Result<PathBuf, String> {
         return Err("Benchmark workspace path must be absolute".into());
     }
     let profile = match mode {
-        "fast" | "filter" => "fast",
+        "fast" => "fast",
         "standard" => "standard",
-        "full" | "criterion" => "full",
-        "baseline" | "compare" | "reference" => "reference",
+        "full" => "full",
+        "baseline" | "compare" => "reference",
         _ => return Err("Unknown benchmark profile".into()),
     };
     Ok(root.join("target").join("grid-statistical").join(profile))
@@ -45,13 +45,13 @@ pub(crate) fn statistical_bench(args: &[String]) -> Result<(), String> {
             [mode, filter]
                 if matches!(
                     mode.as_str(),
-                    "fast" | "standard" | "full" | "criterion" | "filter"
+                    "fast" | "standard" | "full" | "filter"
                 ) =>
             {
                 (mode.as_str(), Some(filter.as_str()))
             }
             _ => return Err(
-                "Usage: cargo xtask bench <fast|standard|full|filter|baseline|compare> [filter]"
+                "Usage: cargo xtask bench <fast|standard|full|baseline|compare> [filter]"
                     .into(),
             ),
         };
@@ -70,7 +70,7 @@ pub(crate) fn statistical_bench(args: &[String]) -> Result<(), String> {
     println!("Criterion output: {}", target.display());
     command.env("CRITERION_HOME", &target);
     match mode {
-        "fast" | "filter" => {
+        "fast" => {
             command.args([
                 "--warm-up-time",
                 "0.2",
@@ -94,7 +94,7 @@ pub(crate) fn statistical_bench(args: &[String]) -> Result<(), String> {
             ]);
             command.env_remove("GRID_BENCH_FAST");
         }
-        "full" | "criterion" | "baseline" | "compare" => {
+        "full" | "baseline" | "compare" => {
             command.args([
                 "--warm-up-time",
                 "3",
@@ -118,8 +118,6 @@ pub(crate) fn statistical_bench(args: &[String]) -> Result<(), String> {
     }
     if let Some(filter) = filter {
         command.arg(filter);
-    } else if mode == "filter" {
-        return Err("Specify a filter, for example: cargo xtask bench filter topology".into());
     }
     let status = command.status().map_err(|e| e.to_string())?;
     if !status.success() {
@@ -141,7 +139,8 @@ mod tests {
         let fast = benchmark_home(&root, "fast").unwrap();
         assert!(fast.is_absolute());
         assert_eq!(fast, root.join("target/grid-statistical/fast"));
-        assert_eq!(fast, benchmark_home(&root, "filter").unwrap());
+        assert!(benchmark_home(&root, "filter").is_err());
+        assert!(benchmark_home(&root, "criterion").is_err());
         assert_ne!(fast, benchmark_home(&root, "standard").unwrap());
         assert_ne!(fast, benchmark_home(&root, "full").unwrap());
         assert_ne!(fast, benchmark_home(&root, "baseline").unwrap());
