@@ -10,7 +10,7 @@ The default Cargo workspace builds only:
 - `crates/tile_topology`
 - `crates/grid_prelude`
 
-The optional `crates/grid_generation` and `demos/cli_dual_grid_demo` are separate workspace members. No game engine, ECS, UI, renderer, or adapter dependency is required by the core.
+The optional `crates/grid_generation` and `demos/cli_dual_grid_demo` are separate workspace members, as is the local `xtask` tool. No game engine, ECS, UI, renderer, or adapter dependency is required by the core.
 
 **Breaking change:** the Godot adapter and lab-specific chunk generator were removed in the owner-authorized [Grid #4 clean cutover](https://github.com/aschenrot/grid/issues/4). Existing external Godot integrations are **not automatically migrated**. See [migration notes](docs/migrations/godot-lab-cutover.md).
 
@@ -49,6 +49,16 @@ See [architecture](docs/architecture.md) for sampling, region ownership and
 incremental update contracts. Chunk mutation now returns a dimension-preserving
 `ChunkMut` wrapper instead of a mutable dense-grid reference.
 
+## Distribution and licensing
+
+Generation uses a locally patched FastNoiseLite 1.1.1 and is marked
+`publish = false`. Use a Git checkout or local workspace dependency; registry
+publication is not ready. See [generation contracts](docs/generation-boundary.md)
+and [hardening migration notes](docs/migrations/core-hardening.md).
+The workspace declares MIT OR Apache-2.0; root license texts must be supplied
+and reviewed before release. The vendored MIT notice is retained in
+`vendor/fastnoise-lite/LICENSE`.
+
 ## Local validation
 
 Validation runs locally only; this repository does not use GitHub Actions CI.
@@ -56,7 +66,7 @@ Run from the workspace root with a Rust toolchain supporting edition 2024 and th
 
 ```sh
 cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --all-features --locked
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
 cargo test --workspace --all-features --release --locked
 cargo doc --workspace --all-features --no-deps --locked
@@ -79,6 +89,8 @@ cargo xtask sync
 `check` formats the workspace and runs strict Clippy and debug/release tests.
 `sync` requires a clean tracked working tree, pulls fast-forward only, runs the
 same checks, commits tracked formatting changes if necessary, and pushes.
+If pulling changes the task runner or build configuration, sync stops; rerun it
+with the rebuilt tool. Pull explicitly before the first run after updating xtask.
 Both commands suppress successful subprocess output and report failures.
 No CI is required. Run from a checkout with Cargo and Git available.
 
@@ -97,3 +109,6 @@ Automata repeatedly step the same input to isolate buffer allocation effects.
 Record the commit, `rustc -Vv`, CPU, OS and build flags alongside results.
 Compare repeated runs on the same machine under similar load. No timing
 thresholds are enforced and no benchmark runs during `xtask sync`.
+
+For statistical profiles, reference protection and archive export, see the
+[Criterion guide](tools/criterion/README.md). Fast runs 12 cases; full runs 75.
