@@ -11,7 +11,7 @@
 - fill_from_field reuses a dense buffer with local coordinates.
 - AutomataRule configures Moore or Von Neumann neighborhoods, missing-neighbor occupancy and birth/survival bitsets.
 - cellular_automata_step_into reuses equally sized distinct buffers for synchronous steps; try_cellular_automata_step allocates fallibly.
-- NoiseFillSettings, SeededGridGenerator, fill_with_noise, cellular_automata_step and test_pattern remain compatibility entry points.
+- NoiseFillSettings, SeededGridGenerator, fill_with_noise and cellular_automata_step provide generation convenience APIs.
 
 ## Configuration and determinism
 
