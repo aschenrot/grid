@@ -1,0 +1,138 @@
+use fastnoise_lite::{FastNoiseLite, FractalType, NoiseType};
+use grid_math::GridCoord2;
+use grid_storage::DenseGrid2D;
+use rand::{Rng, SeedableRng, rngs::StdRng};
+use tile_topology::CellType;
+use crate::{ScalarField2D, fill_from_field};
+
+#[derive(Debug, Copy, Clone, PartialEq)]
+pub struct NoiseFillSettings {
+    pub scale: f32,
+    pub threshold: f32,
+    pub seed: u32,
+}
+
+impl NoiseFillSettings {
+    pub fn validate(self) -> Result<(), NoiseConfigError> {
+        NoiseFieldSettings {
+            scale: self.scale,
+            seed: self.seed,
+        }
+        .validate()?;
+        if !self.threshold.is_finite() {
+            return Err(NoiseConfigError::NonFiniteThreshold);
+        }
+        Ok(())
+    }
+
+    pub const fn new(scale: f32, threshold: f32, seed: u32) -> Self {
+        Self {
+            scale,
+            threshold,
+            seed,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct SeededGridGenerator {
+    rng: StdRng,
+}
+
+impl SeededGridGenerator {
+    pub fn new(seed: u64) -> Self {
+        Self {
+            rng: StdRng::seed_from_u64(seed),
+        }
+    }
+
+    pub fn next_seed(&mut self) -> u32 {
+        self.rng.random()
+    }
+
+    pub fn noise_fill_settings(&mut self, scale: f32, threshold: f32) -> NoiseFillSettings {
+        NoiseFillSettings::new(scale, threshold, self.next_seed())
+    }
+}
+
+/// Configuration of the legacy warped FBm noise field, independent of classification.
+#[derive(Debug, Copy, Clone, PartialEq)]
+pub struct NoiseFieldSettings {
+    pub scale: f32,
+    pub seed: u32,
+}
+
+/// Invalid noise configuration.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum NoiseConfigError {
+    InvalidScale,
+    NonFiniteThreshold,
+}
+
+impl NoiseFieldSettings {
+    pub fn validate(self) -> Result<(), NoiseConfigError> {
+        if !self.scale.is_finite() || self.scale <= 0.0 {
+            return Err(NoiseConfigError::InvalidScale);
+        }
+        Ok(())
+    }
+}
+
+/// Reusable scalar sampler preserving the legacy noise algorithm.
+pub struct NoiseField2D {
+    noise: FastNoiseLite,
+}
+
+impl NoiseField2D {
+    pub fn new(settings: NoiseFieldSettings) -> Self {
+        Self::try_new(settings).expect("invalid noise field configuration")
+    }
+
+    pub fn try_new(settings: NoiseFieldSettings) -> Result<Self, NoiseConfigError> {
+        settings.validate()?;
+        let mut noise = FastNoiseLite::new();
+        noise.set_seed(Some(i32::from_ne_bytes(settings.seed.to_ne_bytes())));
+        noise.set_noise_type(Some(NoiseType::OpenSimplex2));
+        noise.set_fractal_type(Some(FractalType::FBm));
+        noise.set_fractal_octaves(Some(4));
+        noise.set_frequency(Some(settings.scale));
+        Ok(Self { noise })
+    }
+}
+
+impl ScalarField2D for NoiseField2D {
+    fn sample(&self, coord: GridCoord2) -> f32 {
+        let (x, y) = self.noise.domain_warp_2d(coord.x as f32, coord.y as f32);
+        let value = (self.noise.get_noise_2d(x, y) + 1.0) / 2.0;
+        (value * 1.3).clamp(0.0, 1.0)
+    }
+}
+
+/// Strict threshold classification, matching the original noise fill.
+pub fn classify_threshold(value: f32, threshold: f32) -> CellType {
+    if value > threshold {
+        CellType::Wall
+    } else {
+        CellType::Empty
+    }
+}
+
+pub fn fill_with_noise(grid: &mut DenseGrid2D<CellType>, settings: NoiseFillSettings) {
+    try_fill_with_noise(grid, settings).expect("invalid noise fill configuration");
+}
+
+/// Validates configuration before mutating any cells.
+pub fn try_fill_with_noise(
+    grid: &mut DenseGrid2D<CellType>,
+    settings: NoiseFillSettings,
+) -> Result<(), NoiseConfigError> {
+    settings.validate()?;
+    let field = NoiseField2D::try_new(NoiseFieldSettings {
+        scale: settings.scale,
+        seed: settings.seed,
+    })?;
+    fill_from_field(grid, &field, |_, value| {
+        classify_threshold(value, settings.threshold)
+    });
+    Ok(())
+}
