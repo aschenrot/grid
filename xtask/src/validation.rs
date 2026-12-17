@@ -35,8 +35,27 @@ pub(crate) fn check() -> Result<(), String> {
         &["test", "--workspace", "--no-default-features", "--locked"],
     )?;
     run("cargo", &["test", "--locked"])?;
-    run("cargo", &["test", "-p", "grid_prelude", "--no-default-features", "--locked"])?;
-    run("cargo", &["test", "-p", "grid_prelude", "--features", "glam", "--locked"])?;
+    run(
+        "cargo",
+        &[
+            "test",
+            "-p",
+            "grid_prelude",
+            "--no-default-features",
+            "--locked",
+        ],
+    )?;
+    run(
+        "cargo",
+        &[
+            "test",
+            "-p",
+            "grid_prelude",
+            "--features",
+            "glam",
+            "--locked",
+        ],
+    )?;
     run(
         "cargo",
         &[

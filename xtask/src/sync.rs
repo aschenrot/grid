@@ -12,8 +12,22 @@ pub(crate) fn sync() -> Result<(), String> {
     let before = run("git", &["rev-parse", "HEAD"])?;
     run("git", &["pull", "--ff-only"])?;
     let before = String::from_utf8(before).map_err(|e| e.to_string())?;
-    let changed = run("git", &["diff", "--name-only", before.trim(), "HEAD", "--",
-        "xtask", ".cargo", "Cargo.toml", "Cargo.lock", "rust-toolchain", "rust-toolchain.toml"])?;
+    let changed = run(
+        "git",
+        &[
+            "diff",
+            "--name-only",
+            before.trim(),
+            "HEAD",
+            "--",
+            "xtask",
+            ".cargo",
+            "Cargo.toml",
+            "Cargo.lock",
+            "rust-toolchain",
+            "rust-toolchain.toml",
+        ],
+    )?;
     if !changed.is_empty() {
         return Err("Synchronization pulled tooling or build configuration changes. Run cargo xtask sync again to rebuild the tool before validation or push.".into());
     }
