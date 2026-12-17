@@ -28,12 +28,8 @@ impl GridRect {
 
     pub fn checked_max_exclusive(self) -> Option<GridCoord2> {
         Some(GridCoord2::new(
-            self.origin
-                .x
-                .checked_add(i32::try_from(self.size.width).ok()?)?,
-            self.origin
-                .y
-                .checked_add(i32::try_from(self.size.height).ok()?)?,
+            checked_end(self.origin.x, self.size.width)?,
+            checked_end(self.origin.y, self.size.height)?,
         ))
     }
 
@@ -112,11 +108,11 @@ impl GridBox {
     }
 
     pub fn checked_max_exclusive(self) -> Option<GridCoord3> {
-        self.origin.checked_offset(
-            i32::try_from(self.size.width).ok()?,
-            i32::try_from(self.size.height).ok()?,
-            i32::try_from(self.size.depth).ok()?,
-        )
+        Some(GridCoord3::new(
+            checked_end(self.origin.x, self.size.width)?,
+            checked_end(self.origin.y, self.size.height)?,
+            checked_end(self.origin.z, self.size.depth)?,
+        ))
     }
 
     pub fn try_new(origin: GridCoord3, size: GridSize3) -> Option<Self> {
@@ -133,5 +129,27 @@ impl GridBox {
         within(coord.x, self.origin.x, self.size.width)
             && within(coord.y, self.origin.y, self.size.height)
             && within(coord.z, self.origin.z, self.size.depth)
+    }
+}
+
+fn checked_end(origin: i32, extent: usize) -> Option<i32> {
+    let extent = i64::try_from(extent).ok()?;
+    i32::try_from(i64::from(origin).checked_add(extent)?).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wide_world_bounds_are_representable() {
+        let width = u32::MAX as usize;
+        let rect = GridRect::try_new(GridCoord2::new(i32::MIN, 0), GridSize2::new(width, 1)).unwrap();
+        assert_eq!(rect.max_exclusive(), GridCoord2::new(i32::MAX, 1));
+        assert_eq!(rect.iter().next(), Some(rect.origin));
+        assert!(rect.contains(GridCoord2::new(i32::MAX - 1, 0)));
+        assert!(!rect.contains(GridCoord2::new(i32::MAX, 0)));
+        let bounds = GridBox::try_new(GridCoord3::new(i32::MIN, 0, 0), GridSize3::new(width, 1, 1)).unwrap();
+        assert_eq!(bounds.checked_max_exclusive(), Some(GridCoord3::new(i32::MAX, 1, 1)));
     }
 }
