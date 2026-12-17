@@ -69,31 +69,45 @@ impl<T: Clone> DenseGrid2D<T> {
     }
 
     pub fn filled(size: GridSize2, default: T) -> Self {
-        assert!(
-            size.fits_i32_coords(),
-            "DenseGrid2D dimensions must fit in i32 coordinates"
-        );
+        Self::try_filled(size, default).expect("invalid dense grid dimensions or allocation")
+    }
 
-        Self {
-            size,
-            cells: vec![default; size.area()],
+    pub fn try_new(width: usize, height: usize, default: T) -> Option<Self> {
+        Self::try_filled(GridSize2::new(width, height), default)
+    }
+
+    /// Returns None for invalid dimensions or failed allocation.
+    pub fn try_filled(size: GridSize2, default: T) -> Option<Self> {
+        if !size.fits_i32_coords() {
+            return None;
         }
+        let count = size.checked_area()?;
+        let mut cells = Vec::new();
+        cells.try_reserve_exact(count).ok()?;
+        cells.resize(count, default);
+        Some(Self { size, cells })
     }
 }
 
 impl<T> DenseGrid2D<T> {
-    pub fn from_fn<F>(size: GridSize2, mut f: F) -> Self
+    pub fn from_fn<F>(size: GridSize2, f: F) -> Self
     where
         F: FnMut(GridCoord2) -> T,
     {
-        assert!(
-            size.fits_i32_coords(),
-            "DenseGrid2D dimensions must fit in i32 coordinates"
-        );
+        Self::try_from_fn(size, f).expect("invalid dense grid dimensions or allocation")
+    }
 
-        let cells = GridRect::from_size(size).iter().map(&mut f).collect();
-
-        Self { size, cells }
+    pub fn try_from_fn<F>(size: GridSize2, f: F) -> Option<Self>
+    where
+        F: FnMut(GridCoord2) -> T,
+    {
+        if !size.fits_i32_coords() {
+            return None;
+        }
+        let mut cells = Vec::new();
+        cells.try_reserve_exact(size.checked_area()?).ok()?;
+        cells.extend(GridRect::from_size(size).try_iter()?.map(f));
+        Some(Self { size, cells })
     }
 
     pub const fn size(&self) -> GridSize2 {
@@ -176,7 +190,7 @@ impl<T> DenseGrid2D<T> {
     pub fn neighbors_8(&self, coord: GridCoord2) -> Vec<GridCoord2> {
         ALL_NEIGHBORS_2D
             .iter()
-            .map(|offset| coord + *offset)
+            .filter_map(|offset| coord.checked_add(*offset))
             .filter(|neighbor| self.contains(*neighbor))
             .collect()
     }
@@ -184,7 +198,7 @@ impl<T> DenseGrid2D<T> {
     pub fn neighbors_4(&self, coord: GridCoord2) -> Vec<GridCoord2> {
         ORTHOGONAL_NEIGHBORS_2D
             .iter()
-            .map(|offset| coord + *offset)
+            .filter_map(|offset| coord.checked_add(*offset))
             .filter(|neighbor| self.contains(*neighbor))
             .collect()
     }
@@ -241,15 +255,23 @@ impl<T: Clone> DenseGrid3D<T> {
     }
 
     pub fn filled(size: GridSize3, default: T) -> Self {
-        assert!(
-            size.fits_i32_coords(),
-            "DenseGrid3D dimensions must fit in i32 coordinates"
-        );
+        Self::try_filled(size, default).expect("invalid dense grid dimensions or allocation")
+    }
 
-        Self {
-            size,
-            cells: vec![default; size.volume()],
+    pub fn try_new(width: usize, height: usize, depth: usize, default: T) -> Option<Self> {
+        Self::try_filled(GridSize3::new(width, height, depth), default)
+    }
+
+    /// Returns None for invalid dimensions or failed allocation.
+    pub fn try_filled(size: GridSize3, default: T) -> Option<Self> {
+        if !size.fits_i32_coords() {
+            return None;
         }
+        let count = size.checked_volume()?;
+        let mut cells = Vec::new();
+        cells.try_reserve_exact(count).ok()?;
+        cells.resize(count, default);
+        Some(Self { size, cells })
     }
 }
 
@@ -822,5 +844,26 @@ mod coordinate_limit_tests {
         let mut grid = SparseGrid2D::new();
         grid.set(GridCoord2::new(i32::MAX, 0), 1);
         assert_eq!(grid.try_rect(), None);
+    }
+}
+
+#[cfg(test)]
+mod dense_constructor_tests {
+    use super::*;
+
+    #[test]
+    fn invalid_dimensions_are_rejected_before_allocation() {
+        assert!(DenseGrid2D::try_new(usize::MAX, 1, 0u8).is_none());
+        assert!(DenseGrid3D::try_new(1, 1, usize::MAX, 0u8).is_none());
+        assert!(DenseGrid2D::<u8>::try_from_fn(GridSize2::new(usize::MAX, 1), |_| panic!("unexpected callback")).is_none());
+    }
+
+    #[test]
+    fn checked_constructors_and_extreme_neighbors() {
+        let grid = DenseGrid2D::try_new(2, 2, 7).unwrap();
+        assert_eq!(grid.cells(), &[7; 4]);
+        assert!(grid.neighbors_8(GridCoord2::new(i32::MAX, 0)).is_empty());
+        assert!(grid.neighbors_4(GridCoord2::new(i32::MIN, 0)).is_empty());
+        assert_eq!(DenseGrid3D::try_new(1, 1, 1, 7).unwrap().get(GridCoord3::ZERO), Some(&7));
     }
 }
