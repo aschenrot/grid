@@ -172,3 +172,47 @@ pub fn try_fill_with_noise(
     });
     Ok(())
 }
+
+#[cfg(test)]
+mod safety_tests {
+    use super::*;
+
+    #[test]
+    fn wrapping_seed_boundary_is_repeatable() {
+        for seed in [2147483643, 2147483644, 2147483645, 2147483646, 2147483647, 2147483648, u32::MAX] {
+            let field = NoiseField2D::new(NoiseFieldSettings { scale: 0.1, seed });
+            let coord = GridCoord2::new(-17, 29);
+            let value = field.try_sample(coord).unwrap();
+            assert!((0.0..=1.0).contains(&value));
+            assert_eq!(value.to_bits(), field.try_sample(coord).unwrap().to_bits());
+        }
+    }
+
+    #[test]
+    fn transformed_coordinate_limits_are_checked() {
+        let field = NoiseField2D::new(NoiseFieldSettings { scale: 1.0, seed: 42 });
+        for x in [i32::MIN, i32::MAX] {
+            assert_eq!(field.try_sample(GridCoord2::new(x, x)), Err(NoiseSampleError));
+        }
+        let huge = NoiseField2D::new(NoiseFieldSettings { scale: f32::MAX, seed: 42 });
+        assert_eq!(huge.try_sample(GridCoord2::new(1, 1)), Err(NoiseSampleError));
+        let small = NoiseField2D::new(NoiseFieldSettings { scale: 0.001, seed: 42 });
+        assert!(small.try_sample(GridCoord2::new(i32::MIN, i32::MAX)).is_ok());
+    }
+
+    #[test]
+    fn checked_sampling_preserves_legacy_pipeline_bits() {
+        for seed in [0, 1, 42, u32::MAX] {
+            for scale in [0.01, 0.1, 1.0] {
+                let field = NoiseField2D::new(NoiseFieldSettings { scale, seed });
+                for y in -16..=16 {
+                    for x in -16..=16 {
+                        let (wx, wy) = field.noise.domain_warp_2d(x as f32, y as f32);
+                        let expected = (((field.noise.get_noise_2d(wx, wy) + 1.0) / 2.0) * 1.3).clamp(0.0, 1.0);
+                        assert_eq!(field.try_sample(GridCoord2::new(x, y)).unwrap().to_bits(), expected.to_bits());
+                    }
+                }
+            }
+        }
+    }
+}
