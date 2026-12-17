@@ -364,7 +364,10 @@ impl<T> GridBounds for SparseGrid2D<T> {
         }
 
         let min = self.min();
-        let max = self.max_exclusive();
+        let max = GridCoord2::new(
+            self.cells.keys().map(|coord| coord.x).max()?.checked_add(1)?,
+            self.cells.keys().map(|coord| coord.y).max()?.checked_add(1)?,
+        );
         let width = usize::try_from(max.x.checked_sub(min.x)?).ok()?;
         let height = usize::try_from(max.y.checked_sub(min.y)?).ok()?;
 
@@ -466,16 +469,15 @@ impl<T> ChunkedGrid2D<T> {
 
     pub fn chunk_coord_for(&self, coord: GridCoord2) -> GridCoord2 {
         GridCoord2::new(
-            div_floor(coord.x, usize_to_i32(self.chunk_size.width)),
-            div_floor(coord.y, usize_to_i32(self.chunk_size.height)),
+            coord.x.div_euclid(usize_to_i32(self.chunk_size.width)),
+            coord.y.div_euclid(usize_to_i32(self.chunk_size.height)),
         )
     }
 
     pub fn local_coord_for(&self, coord: GridCoord2) -> GridCoord2 {
-        let chunk_coord = self.chunk_coord_for(coord);
         GridCoord2::new(
-            coord.x - chunk_coord.x * usize_to_i32(self.chunk_size.width),
-            coord.y - chunk_coord.y * usize_to_i32(self.chunk_size.height),
+            coord.x.rem_euclid(usize_to_i32(self.chunk_size.width)),
+            coord.y.rem_euclid(usize_to_i32(self.chunk_size.height)),
         )
     }
 
@@ -578,17 +580,6 @@ impl<T: Clone> ChunkedGrid2D<T> {
         let old = chunk.get(local_coord).cloned();
         chunk.set(local_coord, value);
         old
-    }
-}
-
-fn div_floor(value: i32, divisor: i32) -> i32 {
-    debug_assert!(divisor > 0);
-    let quotient = value / divisor;
-    let remainder = value % divisor;
-    if remainder != 0 && ((remainder < 0) != (divisor < 0)) {
-        quotient - 1
-    } else {
-        quotient
     }
 }
 
@@ -754,5 +745,24 @@ mod tests {
                 .find(|(coord, _)| *coord == GridCoord2::new(-1, -1)),
             Some((GridCoord2::new(-1, -1), &9))
         );
+    }
+}
+
+#[cfg(test)]
+mod coordinate_limit_tests {
+    use super::*;
+
+    #[test]
+    fn chunk_local_coordinates_at_integer_limits() {
+        let grid = ChunkedGrid2D::<u8>::new(GridSize2::new(3, 3));
+        let coord = GridCoord2::new(i32::MIN, i32::MAX);
+        assert_eq!(grid.local_coord_for(coord), GridCoord2::new(1, 1));
+    }
+
+    #[test]
+    fn sparse_bounds_reject_unrepresentable_exclusive_maximum() {
+        let mut grid = SparseGrid2D::new();
+        grid.set(GridCoord2::new(i32::MAX, 0), 1);
+        assert_eq!(grid.try_rect(), None);
     }
 }
