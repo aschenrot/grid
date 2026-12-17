@@ -3,7 +3,6 @@
 mod automata;
 mod field;
 mod noise;
-mod pattern;
 mod region;
 
 pub use automata::{
@@ -17,7 +16,6 @@ pub use noise::{
     NoiseConfigError, NoiseSampleError, NoiseField2D, NoiseFieldSettings, NoiseFillSettings, SeededGridGenerator,
     classify_threshold, fill_with_noise, try_fill_with_noise, try_generate_noise_region,
 };
-pub use pattern::test_pattern;
 pub use region::{CheckedRegionWriteError, try_write_region_checked, RegionSampleError, try_generate_region_checked, RegionWriteError, fill_from_field, try_generate_region, try_write_region};
 
 #[cfg(test)]
@@ -333,11 +331,4 @@ mod tests {
         assert_eq!(snapshot(&a), snapshot(&b));
     }
 
-    #[test]
-    fn test_pattern_creates_non_empty_grid() {
-        let grid = test_pattern(5, 5);
-
-        assert!(grid.get(GridCoord2::new(0, 0)).unwrap().is_occupied());
-        assert!(grid.get(GridCoord2::new(2, 2)).is_some());
-    }
 }
