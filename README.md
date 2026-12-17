@@ -49,15 +49,11 @@ See [architecture](docs/architecture.md) for sampling, region ownership and
 incremental update contracts. Chunk mutation now returns a dimension-preserving
 `ChunkMut` wrapper instead of a mutable dense-grid reference.
 
-## Distribution and licensing
+## Private workspace
 
-Generation uses a locally patched FastNoiseLite 1.1.1 and is marked
-`publish = false`. Use a Git checkout or local workspace dependency; registry
-publication is not ready. See [generation contracts](docs/generation-boundary.md)
-and [hardening migration notes](docs/migrations/core-hardening.md).
-The workspace declares MIT OR Apache-2.0; root license texts must be supplied
-and reviewed before release. The vendored MIT notice is retained in
-`vendor/fastnoise-lite/LICENSE`.
+Use local or Git workspace dependencies. Generation uses the pinned local
+FastNoiseLite patch; its original MIT notice is retained. No registry release
+is planned. See [current API changes](docs/migrations/core-hardening.md).
 
 ## Local validation
 
@@ -77,7 +73,7 @@ cargo run --locked -p cli_dual_grid_demo -- --seed 123
 cargo metadata --locked --no-deps
 ```
 
-The legacy noise and cave algorithms remain available for valid configurations. Independent scalar fields, composition, configurable automata and streaming generation are available in the optional generation crate. See [generation contracts](docs/generation-boundary.md) for limitations and remaining [Grid #2](https://github.com/aschenrot/grid/issues/2) scope. Graph nodes, typed ports and execution remain the responsibility of consuming applications/platforms such as Riesel, not Grid core.
+Noise and cave algorithms remain available for valid configurations. Independent scalar fields, composition, configurable automata and streaming generation are available in the optional generation crate. See [generation contracts](docs/generation-boundary.md) for limitations and remaining [Grid #2](https://github.com/aschenrot/grid/issues/2) scope. Graph nodes, typed ports and execution remain the responsibility of consuming applications/platforms such as Riesel, not Grid core.
 
 ### Local task runner
 
