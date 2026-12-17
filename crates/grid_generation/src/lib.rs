@@ -70,7 +70,6 @@ mod tests {
         }
     }
 
-    use tile_topology::Occupancy;
 
     fn snapshot(grid: &DenseGrid2D<CellType>) -> Vec<CellType> {
         grid.cells().to_vec()
